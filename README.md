@@ -47,7 +47,7 @@ print(grasps["pos"][0], grasps["approach"][0], grasps["score"][0])
 
 ![Architecture](figures/fig1_architecture.png)
 
-**Figure 1. Overview.** The depth image becomes a height map. The generator turns noise into grasps for each object, and the discriminator scores them. The best grasps are refined and checked for contact.
+**Figure 1. Overview, with the real data of one object.** Points sampled from the depth image are encoded as tokens. The decoder turns noise into 48 grasps in 8 steps. A second network scores the height patch in front of the gripper for every grasp. The best grasps are refined and checked.
 
 **Grasp.** A grasp is $(x, y, z, \psi, \ell_x, \ell_y, w)$: the tool centre point, the yaw, the lean of the approach direction (up to 30° from vertical) and the opening width. All values are continuous.
 
@@ -59,7 +59,7 @@ print(grasps["pos"][0], grasps["approach"][0], grasps["score"][0])
 
 ![Networks](figures/fig2_networks.png)
 
-**Figure 2. Network layers.** (a) Generator: 48 noisy grasps attend to the tokens of the object and become clean grasps. The width is 160 throughout. (b) One decoder block; the diffusion time $t$ scales and shifts the features. (c) Discriminator: "/2" marks a stride of 2, and every convolution is 3 × 3 with batch normalisation and ReLU. The pose values are the height, the lean along and across the jaws, the total lean and the opening width.
+**Figure 2. Network layers.** (a) Generator: 48 noisy grasps attend to 48 tokens of the object and become clean grasps. (b) One decoder block; the noise level $t$ scales and shifts the normalised features. (c) Discriminator: every solid is a feature map with its number of channels and its size; C joins the image features with the pose (height, lean along and across the jaws, total lean, opening width).
 
 ![Denoising](figures/fig3_denoising.png)
 
@@ -146,6 +146,7 @@ To recompute the numbers of Figure 7 (b) and redraw the figures:
 python scripts/evaluate.py
 pip install -e ".[figures]"
 python scripts/make_figures.py
+python scripts/make_architecture.py
 ```
 
 ## Interface

@@ -94,7 +94,7 @@ class GraspPredictor:
         m = self._scene(H, hole, L, x0, y0, area)
         ids = np.unique(m["top"][m["top"] >= 0])
         pose, p, own = self.net(H, L, x0, y0, CELL, list(ids))
-        out = self._select(m, pose, p, own, 8, 120)
+        out = self._select(m, pose, p, own, 8 if self.lim.along > 0 else self.lim.per_object, 120)
         if self.lim.along > 0 and len(out[1]):
             out = self._refine(m, *out)
         pose, p, own = out
