@@ -10,7 +10,7 @@
 
 ## Abstract
 
-Picking objects from clutter requires a grasp that fits the object, avoids its neighbours and tolerates small position errors. Grasp Diffusion splits this into two tasks. A diffusion transformer proposes 48 continuous grasps for every object, and a small convolutional network scores each one from the surface around the jaws. The scoring network is trained on the proposals of the generator, so it learns to reject the generator's own mistakes. Both networks are trained only in simulation, on 34 kinds of objects with random size and deformation. In simulated picking from a moving conveyor, 92 of 96 picks succeeded, including 22 of 22 picks of unusual shapes that were never used in training. The model has not been tested on a real robot yet.
+Picking objects from clutter requires a grasp that fits the object, avoids its neighbours and tolerates small position errors. Grasp Diffusion splits this into two tasks. A diffusion transformer proposes 48 continuous grasps for every object, and a small convolutional network scores each one from the surface around the jaws. The scoring network is trained on the proposals of the generator, so it learns to reject the generator's own mistakes. Both networks are trained only in simulation, on 34 kinds of objects with random size and deformation. In simulated picking from a moving conveyor, 302 of 324 picks succeeded (93 %), including 72 of 73 picks of unusual shapes and 37 of 38 picks of construction material that were never used in training. The model has not been tested on a real robot yet.
 
 ## Contents
 
@@ -129,18 +129,34 @@ All results were obtained in simulation.
 
 **Figure 7. Evaluation on scenes not used for training.** (a) Share of objects with at least one good grasp (label score above 0.4) among the 48 samples. (b) Mean label score of the grasp the discriminator chooses, the best of the 48 samples, and the best labelled grasp (1,811 object views). (c) Predicted score against the mean label score; bins with fewer than 100 grasps are left out.
 
-**Picking from a moving conveyor with a simulated robot arm:**
+**Picking from a moving conveyor with a simulated robot arm.** Two tests with different objects:
+
+| Objects | First test | Second test, with construction material |
+|---|---|---|
+| Kinds used in training | 48 of 50 | 82 of 89 |
+| Further cans, bottles and tubs, not used in training | 22 of 24 | 41 of 50 |
+| Construction and demolition material, not used in training | – | 37 of 38 |
+| Unusual shapes, not used in training (rings, cones, elbows, stars and others) | 22 of 22 | 50 of 51 |
+| **All** | **92 of 96 (96 %)** | **210 of 228 (92 %)** |
+
+The 95 % confidence intervals for all objects are about 90–98 % and 88–95 %. Both tests used the weights of this repository without the refinement step.
+
+**Every object of a pile, with position errors.** This test is harder. The gripper picks every object that has an allowed grasp, each time from the untouched pile and with a random position error (standard deviation 12 mm, 6 mm and 6°). It uses 600 new piles, the gripper without the arm, and no refinement:
 
 | Objects | Successful picks |
 |---|---|
-| Kinds used in training | 48 of 50 |
-| Further cans, bottles and tubs, not used in training | 22 of 24 |
-| Unusual shapes, not used in training (rings, cones, elbows, stars and others) | 22 of 22 |
-| **All** | **92 of 96 (96 %)** |
+| Household objects and packaging, 34 trained and 15 further kinds | 88.7 % of 1,278 |
+| Construction and demolition material, not used in training | 87.7 % of 1,114 |
+| Unusual shapes, not used in training | 86.5 % of 1,635 |
+| **All** | **87.5 % of 4,027** |
 
-The 95 % confidence interval for all objects is about 90–98 %. The trials used the same weights without the refinement step.
+In the same test, a random choice among the allowed grasps reached 86.9 %. Most of the success therefore comes from the generated grasps and the contact checks, and only little from the score.
 
-To recompute the numbers of Figure 7 (b) and redraw the figures:
+![Construction material](figures/fig8_construction_material.png)
+
+**Figure 8. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
+
+To recompute the numbers of Figure 7 (b) and of the tests, and to redraw the figures:
 
 ```
 python scripts/evaluate.py

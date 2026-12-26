@@ -1,5 +1,5 @@
 """Draws the figures of the README from the weights, examples/ and results/ (needs matplotlib).
-Figures 4 and 5 show the simulated training objects and were rendered in the simulator.
+Figures 4, 5 and 8 show simulated objects and were rendered in the simulator.
 
     python scripts/make_figures.py            Figures 1 and 2: make_architecture.py
 """
@@ -12,12 +12,12 @@ os.chdir(ROOT)
 sys.path.insert(0, str(ROOT))
 import numpy as np, torch, matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, Rectangle
+from matplotlib.patches import Rectangle
 from grasp_diffusion import GraspPredictor
 from grasp_diffusion.draw import draw_grasps
 from grasp_diffusion import model as m, checks
-INK,INK2,GRID,BLUE,ORANGE,AQUA='#191919','#666666','#e4e4e4','#257de0','#f47230','#00b894'
-plt.rcParams.update({"font.family":"serif","font.serif":["Times New Roman","DejaVu Serif"],"mathtext.fontset":"stix","font.size":9,"text.color":INK,"axes.labelcolor":INK,"xtick.color":INK2,"ytick.color":INK2,"axes.edgecolor":"#999999","axes.spines.top":False,"axes.spines.right":False,"axes.linewidth":.7,"savefig.dpi":300,"savefig.bbox":"tight","savefig.pad_inches":.04})
+INK,INK2,GRID,BLUE,ORANGE,AQUA='#191919','#666666','#e4e4e4','#3b73b9','#d98200','#3f9a5a'
+plt.rcParams.update({"font.family":"sans-serif","font.sans-serif":["Arial","Liberation Sans","DejaVu Sans"],"mathtext.fontset":"stix","font.size":8.5,"text.color":INK,"axes.labelcolor":INK,"xtick.color":INK2,"ytick.color":INK2,"axes.edgecolor":"#999999","axes.spines.top":False,"axes.spines.right":False,"axes.linewidth":.7,"savefig.dpi":300,"savefig.bbox":"tight","savefig.pad_inches":.04})
 def save(f,n): f.savefig(f"figures/{n}.png"); plt.close(f)
 net=GraspPredictor(); print(net.net.dev)
 sc=[np.load(f"examples/scene_{i}.npz") for i in(1,2,3)]
