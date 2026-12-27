@@ -14,7 +14,7 @@ Picking objects from clutter requires a grasp that fits the object, avoids its n
 
 ## Contents
 
-[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Collision and stacking removal](#collision-and-stacking-removal) · [Supported grippers](#supported-grippers) · [Training objects](#training-objects) · [Results](#results) · [Interface](#interface) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
+[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Collision and stacking removal](#collision-and-stacking-removal) · [Training objects](#training-objects) · [Results](#results) · [Speed](#speed) · [Interface](#interface) · [Supported grippers](#supported-grippers) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
 
 ## Installation
 
@@ -43,6 +43,8 @@ grasps = net.predict(depth, K, T, area, labels)
 print(grasps["pos"][0], grasps["approach"][0], grasps["score"][0])
 ```
 
+The arguments and results are described in [Interface](#interface).
+
 ## Method
 
 ![Architecture](figures/fig1_architecture.png)
@@ -61,7 +63,7 @@ print(grasps["pos"][0], grasps["approach"][0], grasps["score"][0])
 
 ![Networks](figures/fig2_networks.png)
 
-**Figure 2. Network layers.** (a) Generator: 48 noisy grasps attend to 48 tokens of the object and become clean grasps. (b) One decoder block; the noise level $t$ scales and shifts the normalised features. (c) Discriminator: every solid is a feature map with its number of channels and its size; C joins the image features with the pose (height, lean along and across the jaws, total lean, opening width).
+**Figure 2. Network layers.** (a) Generator: 48 noisy grasps attend to 48 tokens of the object and become clean grasps. (b) One decoder block; the noise level $t$ scales and shifts the normalised features. (c) Discriminator: every solid is a feature map with its number of channels and its size; C joins the image features with the pose (height, lean along and across the jaws, total lean, opening width). The networks have 2.96 M and 0.49 M parameters.
 
 ![Denoising](figures/fig3_denoising.png)
 
@@ -104,27 +106,6 @@ print(grasps["rejected"]["id"], grasps["rejected"]["reason"])
 | Below another one, otherwise allowed | 461 | 79.0 % | 3.9 % |
 
 Picking from below fails more often and drags other objects along, so the test stays. On a conveyor such an object becomes free once the one above it has been taken. Most objects without a grasp are blocked by contact as well, not by this test alone.
-
-## Supported grippers
-
-The model was trained and tested with an **angular gripper**: two jaws that swing about fixed shafts. A grasp only states the tool centre point, the orientation and the distance between the finger tips at contact, so a **parallel gripper** can use the same output format.
-
-| | Angular gripper | Parallel gripper |
-|---|---|---|
-| Status | trained and tested in simulation | not tested |
-| Finger motion | tips swing inwards and move forward while closing | tips move straight towards each other |
-| `width` | converted to a jaw angle with `gripper.jaw_angle(width)` | used directly as the finger distance |
-| `pos` | lowest point the finger tips reach while closing | finger tips, at the same depth all the time |
-| Contact checks | match the gripper | must be adapted |
-| Weights | use as they are | usable as a starting point; retraining is recommended |
-
-To adapt the code to a parallel gripper, edit `grasp_diffusion/gripper.py`:
-
-1. `tip_rise` returns `np.zeros_like(angle)`, because the tips do not move forward.
-2. `tip_gap`, `jaw_angle` and `OPENING` describe the stroke of your gripper.
-3. `body_points` describes the shape of your open fingers and housing. It is used to detect contact with other objects.
-
-Also set `Limits(max_width=...)` to the stroke of your gripper; predicted widths reach up to 12.5 cm. The weights keep what they learned from the angular gripper, for example how much free space the open jaws need. Many parallel grippers need less space beside the object, so some possible grasps may be missed.
 
 ## Training objects
 
@@ -196,6 +177,17 @@ In the same test, a random choice among the allowed grasps reached 86.9 %. Most 
 
 **Figure 9. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
 
+**More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. In 180 simulated piles with 1,797 objects:
+
+| Grasps generated per object | Objects with an allowed grasp | Objects picked successfully |
+|---|---|---|
+| 48 (default) | 65.1 % | 58.2 % |
+| 96 | 67.4 % | 59.6 % |
+| 192 | 68.4 % | 60.8 % |
+| 384 | 69.3 % | 61.8 % |
+
+More objects get a grasp; the chosen grasps themselves do not become more reliable.
+
 To recompute the numbers of Figure 8 (b) and of the tests:
 
 ```
@@ -230,21 +222,30 @@ One image of 25 to 30 objects takes about 0.24 s on a laptop with an RTX 3050 Ti
 | `score` | 0 to 1 |
 | `id` | object the grasp belongs to |
 | `labels` | the object id per pixel that was used (not sorted) |
-
-`rejected` holds the best grasp of every object without an allowed one, with the `reason`. These grasps must not be executed. Objects below another one are only listed with `Limits(explain=True)`, because generating grasps for them takes time.
+| `rejected` | best grasp of every object without an allowed one, with the `reason`; must not be executed. Objects below another one are only listed with `Limits(explain=True)`, because generating grasps for them takes time |
 
 `Limits` sets the largest lean, the range of widths, the number of grasps generated (`samples`) and returned (`per_object`) per object, and the position errors assumed by the refinement.
 
-**More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. In 180 simulated piles with 1,797 objects:
+## Supported grippers
 
-| Grasps generated per object | Objects with an allowed grasp | Objects picked successfully |
+The model was trained and tested with an **angular gripper**: two jaws that swing about fixed shafts. A grasp only states the tool centre point, the orientation and the distance between the finger tips at contact, so a **parallel gripper** can use the same output format.
+
+| | Angular gripper | Parallel gripper |
 |---|---|---|
-| 48 (default) | 65.1 % | 58.2 % |
-| 96 | 67.4 % | 59.6 % |
-| 192 | 68.4 % | 60.8 % |
-| 384 | 69.3 % | 61.8 % |
+| Status | trained and tested in simulation | not tested |
+| Finger motion | tips swing inwards and move forward while closing | tips move straight towards each other |
+| `width` | converted to a jaw angle with `gripper.jaw_angle(width)` | used directly as the finger distance |
+| `pos` | lowest point the finger tips reach while closing | finger tips, at the same depth all the time |
+| Contact checks | match the gripper | must be adapted |
+| Weights | use as they are | usable as a starting point; retraining is recommended |
 
-More objects get a grasp; the chosen grasps themselves do not become more reliable.
+To adapt the code to a parallel gripper, edit `grasp_diffusion/gripper.py`:
+
+1. `tip_rise` returns `np.zeros_like(angle)`, because the tips do not move forward.
+2. `tip_gap`, `jaw_angle` and `OPENING` describe the stroke of your gripper.
+3. `body_points` describes the shape of your open fingers and housing. It is used to detect contact with other objects.
+
+Also set `Limits(max_width=...)` to the stroke of your gripper; predicted widths reach up to 12.5 cm. The weights keep what they learned from the angular gripper, for example how much free space the open jaws need. Many parallel grippers need less space beside the object, so some possible grasps may be missed.
 
 ## Repository
 
