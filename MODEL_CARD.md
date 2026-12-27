@@ -43,6 +43,17 @@ Both use an exponential moving average of the weights and mixed precision. Toget
 
 The gap between the first two rows shows the main weakness: the discriminator often misses the best sample.
 
+Successful picks in simulation, `removal="geometry"`, no refinement:
+
+| Test | Household objects | Construction material | Unusual shapes | All |
+|---|---|---|---|---|
+| Moving conveyor with a robot arm, first test | 70 of 74 | – | 22 of 22 | **92 of 96 (96 %)** |
+| Moving conveyor with a robot arm, second test | 123 of 139 | 37 of 38 | 50 of 51 | **210 of 228 (92 %)** |
+| Every object of a pile, position errors, gripper alone | 88.7 % | 87.7 % | 86.5 % | **87.5 % of 4,027** |
+| Every object of a pile, position errors, movements of the arm | 88.5 % | 88.5 % | 88.0 % | **88.3 % of 4,016** |
+
+Construction material and unusual shapes were not used in training. The raw data is in `results/`; the first conveyor test is only listed here and in the README.
+
 Objects below others, 300 new simulated piles: the stacking network finds 420 of 502 with 156 false alarms among 2,621 other objects; the geometric method finds 334 with 172 false alarms. The picking tests in the README were made with the geometric method.
 
 ## Limitations
