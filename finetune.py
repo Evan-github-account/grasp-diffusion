@@ -40,7 +40,7 @@ class Labels:
                 r = np.hypot(s.x0 + (i + .5) * CELL - pose[n, 0], s.y0 + (j + .5) * CELL - pose[n, 1])
                 if len(r) and r.min() < .02:
                     own[n] = s.L[j[r.argmin()], i[r.argmin()]]
-            H, L = torch.tensor(s.H, device=self.dev)[None], torch.tensor(s.L.astype(np.int64), device=self.dev)[None]
+            H, L = torch.tensor(s.H, device=self.dev)[None], torch.tensor(s.L.astype(np.int16), device=self.dev)[None]
             ids, cen, pts = item_points(s.H, s.L, s.x0, s.y0, CELL, np.random.default_rng(0))
             for o, c, p in zip(ids, cen, pts):
                 k = own == o
@@ -82,15 +82,45 @@ def close(a, b):
     return ((a[:, None, :3] - b[None, :, :3]).norm(dim=-1) < .02) & (yaw.abs() < np.radians(20)) & ((a[:, None, 4:6] - b[None, :, 4:6]).norm(dim=-1) < np.radians(15))
 
 
+def proposals(gen, items, n, seed):
+    """n grasps of the generator for each object (objects, n, 7)."""
+    p = torch.stack([i["points"] for i in items])
+    return decode(gen.sample(p, n, rng=torch.Generator(p.device).manual_seed(seed)), torch.stack([i["centre"] for i in items])[:, None])
+
+
+class Bag:
+    """Different numbers of grasps per object, all on the device, for drawing many at once."""
+
+    def __init__(self, grasps, items):
+        n = [len(g) for g in grasps]
+        self.g = torch.cat([g - F.pad(i["centre"], (0, 5)) for g, i in zip(grasps, items)])                 # relative to the centre of the object
+        self.points = torch.stack([i["points"] for i in items])
+        self.n, self.first = torch.tensor(n, device=self.g.device), torch.tensor(np.cumsum([0] + n[:-1]), device=self.g.device)
+
+    def draw(self, objects, count):
+        """Points of random objects, and `count` of the grasps of each one."""
+        k = torch.randint(len(self.n), (objects,), device=self.g.device)
+        return self.points[k], self.g[self.first[k][:, None] + (torch.rand(objects, count, device=self.g.device) * self.n[k][:, None]).long()]
+
+
+def denoise(m, p, g):
+    """Loss of the generator for points p (B, points, 4) and clean grasps g (B, n, 7)."""
+    p, x = turned(p, g)
+    t = torch.rand(len(p), device=p.device)
+    A = alpha_bar(t)[:, None, None]
+    y = A.sqrt() * x + (1 - A).sqrt() * torch.randn_like(x)
+    return ((A / (1 - A)).clamp(.05, 5.) ** .5 * F.smooth_l1_loss(m(y, t, m.tokens(p)), x, reduction="none", beta=.5)).mean()
+
+
 @torch.no_grad()
 def rate(gen, dis, items):
     """Numbers on labelled objects: how well the scores separate good from bad, and how often good labels are proposed."""
     q, y, near, first = [], [], [], []
-    for i in items:
+    drawn = [p for k in range(0, len(items), 64) for p in proposals(gen, items[k:k + 64], SAMPLES, k)]
+    for i, p in zip(items, drawn):
         q.append(dis(*views(i, i["pose"]))), y.append(i["good"])
         g = i["pose"][i["good"] > 0]
         if len(g):
-            p = decode(gen.sample(i["points"][None], SAMPLES, rng=torch.Generator(g.device).manual_seed(0)), i["centre"][None, None])[0]
             near.append(close(p, g).any(0).float().mean().item())
             first.append(close(p[dis(*views(i, p)).argmax()][None], g).any().item())
     q, y = torch.cat(q), torch.cat(y) > 0
@@ -99,20 +129,24 @@ def rate(gen, dis, items):
 
 
 def train(net, step, steps, lr, say):
-    """AdamW with a moving average of the weights, which is what is returned."""
-    opt = torch.optim.AdamW(net.parameters(), lr, weight_decay=.01)
+    """AdamW with a moving average of the weights, which is what is returned. Mixed precision on a graphics card."""
+    cuda = next(net.parameters()).is_cuda
+    opt = torch.optim.AdamW(net.parameters(), lr, weight_decay=.01, fused=cuda)
+    scaler = torch.amp.GradScaler("cuda", enabled=cuda)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, lr, total_steps=steps, pct_start=.1)
     mean = torch.optim.swa_utils.AveragedModel(net, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(max(0., min(.999, 1 - 10 / steps))))
     total = 0.
     for n in range(1, steps + 1):
-        loss = step(net)
+        with torch.autocast("cuda", torch.float16, enabled=cuda):
+            loss = step(net)
         opt.zero_grad()
-        loss.backward()
+        scaler.scale(loss).backward()
+        scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)
-        opt.step(), sch.step(), mean.update_parameters(net)
-        total += loss.item()
+        scaler.step(opt), scaler.update(), sch.step(), mean.update_parameters(net)
+        total = total + loss.detach()                               # read only when it is printed: no waiting for the card in between
         if n % max(steps // 4, 1) == 0:
-            say(f"  step {n} of {steps}, loss {total / max(steps // 4, 1):.4f}")
+            say(f"  step {n} of {steps}, loss {total.item() / max(steps // 4, 1):.4f}")
             total = 0.
     return mean.module.eval()
 
@@ -139,8 +173,9 @@ def finetune(folder, weights=WEIGHTS, out=WEIGHTS.with_name("finetuned.pt"), ste
 
     # what the old networks do on the same objects
     with torch.no_grad():
-        for i in fit:
-            i["old"] = decode(gen.sample(i["points"][None], 2 * SAMPLES), i["centre"][None, None])[0]
+        old = [p for k in range(0, len(fit), 64) for p in proposals(gen, fit[k:k + 64], 2 * SAMPLES, seed + 1 + k)]
+        for i, p in zip(fit, old):
+            i["old"] = p
             q = dis(*views(i, i["old"]))
             i["best"] = i["old"][q.argsort(descending=True)[:SAMPLES // 2]]
             i["x"] = [v for v in views(i, torch.cat([i["pose"], i["old"]]))]
@@ -166,21 +201,8 @@ def finetune(folder, weights=WEIGHTS, out=WEIGHTS.with_name("finetuned.pt"), ste
     new_dis = train(copy.deepcopy(dis), judge_step, steps, 1e-4, say)                              # stays in eval mode: normalisation as before
 
     has = [i for i in fit if i["good"].any()]
-
-    def denoise(m, items, name, count):
-        g = []
-        for i in items:
-            k = i["pose"][i["good"] > 0] if name == "good" else i["best"]
-            g.append(k[torch.randint(len(k), (count,), device=dev)] - F.pad(i["centre"], (0, 5)))
-        p, x = turned(torch.stack([i["points"] for i in items]), torch.stack(g))
-        s = torch.rand(len(p), device=dev)
-        A = alpha_bar(s)[:, None, None]
-        y = A.sqrt() * x + (1 - A).sqrt() * torch.randn_like(x)
-        return ((A / (1 - A)).clamp(.05, 5.) ** .5 * F.smooth_l1_loss(m(y, s, m.tokens(p)), x, reduction="none", beta=.5)).mean()
-
-    def gen_step(m):
-        draw = lambda v: [v[k] for k in rng.integers(len(v), size=32)]
-        return (1 - keep) * denoise(m, draw(has), "good", 8) + keep * denoise(m, draw(fit), "best", 16)
+    labelled, best = Bag([i["pose"][i["good"] > 0] for i in has], has), Bag([i["best"] for i in fit], fit)
+    gen_step = lambda m: (1 - keep) * denoise(m, *labelled.draw(32, 8)) + keep * denoise(m, *best.draw(32, 16))
     say("grasps")
     new_gen = train(copy.deepcopy(gen), gen_step, steps, 1e-4, say)
     after = rate(new_gen, new_dis, held)

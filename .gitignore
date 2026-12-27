@@ -7,3 +7,4 @@ __pycache__/
 build/
 dist/
 /weights/finetuned*.pt
+/weights/trained*.pt

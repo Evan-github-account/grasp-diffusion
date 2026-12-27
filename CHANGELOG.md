@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New: `finetune.py` continues the training with your own labelled frames.
+- New: `finetune.py` continues the training with your own labelled frames, and `train.py` trains from nothing. Both use the GPU with mixed precision.
 - New architecture figures, drawn from the real data of one object, and one style for all figures.
 - New test results: construction and demolition material, a second conveyor test, and picks with position errors.
 - The collision and stacking removal is a separate step now: `propose` (model) and `remove_collisions` (geometry). `predict` gives the same grasps as before and also reports why an object has none.

@@ -6,6 +6,7 @@ import pytest
 import torch
 
 import finetune
+import train
 from grasp_diffusion import GraspPredictor
 from grasp_diffusion.predictor import WEIGHTS
 
@@ -36,6 +37,16 @@ def test_weights_can_be_used(result):
     assert len(GraspPredictor(d / "w.pt", "cpu").predict(z["depth"] / 1000., z["K"], z["T"], z["area"], z["labels"])["pos"])
 
 
+def test_training_from_nothing(result, tmp_path):
+    d, _, _ = result
+    released, new = train.fit(d, tmp_path / "t.pt", steps=8, score_steps=8, batch=8, device="cpu", say=lambda *a: None)
+    assert released.keys() == new.keys()
+    z = np.load(d / "0.npz")
+    GraspPredictor(tmp_path / "t.pt", "cpu").predict(z["depth"] / 1000., z["K"], z["T"], z["area"], z["labels"])          # can be loaded and used
+
+
 def test_too_few_frames(tmp_path):
     with pytest.raises(SystemExit, match="at least 5"):
         finetune.finetune(tmp_path)
+    with pytest.raises(SystemExit, match="at least 5"):
+        train.fit(tmp_path)
