@@ -3,6 +3,7 @@
 held_out_scores.npz: label (n, 48) = label score of every generated grasp; predicted (n, 48) = score of the discriminator; best_label (n,) = best labelled grasp.
 further_objects.npz: outcome y and score q of every pick with position errors. conveyor_test.csv: picks with the simulated arm.
 removal_test.csv: picks of objects the stacking test keeps and removes. samples_test.csv: more generated grasps per object.
+arm_movement_test.csv: every object of a pile with position errors and the movements of the arm.
 """
 import csv
 from pathlib import Path
@@ -28,6 +29,12 @@ def main():
         y = np.concatenate([z[f"{k}/y"] for k in ("household", "construction", "unseen") if n in (k, "all")])
         c = [x["result"] == "ok" for x in r if n in (x["group"], "all")]
         print(f"  {n:<16} {100 * y.mean():5.1f} % of {len(y):<6}         {sum(c)} of {len(c)}")
+
+    r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/arm_movement_test.csv")))
+    print("\nwith the movements of the arm    highest score        random choice")
+    for n in ("household", "construction", "unseen", "all"):
+        k = [[int(x["success"]) for x in r if n in (x["group"], "all") and x["choice"] == c] for c in ("highest score", "random")]
+        print(f"  {n:<26} " + "    ".join(f"{100 * np.mean(v):5.1f} % of {len(v):<6}" for v in k))
 
     r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/removal_test.csv")))
     print("\nstacking test")

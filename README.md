@@ -202,16 +202,16 @@ All results were obtained in simulation. The picking tests used `removal="geomet
 
 The 95 % confidence intervals for all objects are about 90–98 % and 88–95 %. Both tests used the weights of this repository without the refinement step.
 
-**Every object of a pile, with position errors.** This test is harder. The gripper picks every object that has an allowed grasp, each time from the untouched pile and with a random position error (standard deviation 12 mm, 6 mm and 6°). It uses 600 new piles, the gripper without the arm, and no refinement:
+**Every object of a pile, with position errors.** This test is harder. The gripper picks every object that has an allowed grasp, each time from the untouched pile and with a random position error (standard deviation 12 mm, 6 mm and 6°). It was made twice, each time with 600 new piles and no refinement: with the gripper alone, which lifts the object and carries it sideways, and with recorded movements of the simulated robot arm on its way to the bin:
 
-| Objects | Successful picks |
-|---|---|
-| Household objects and packaging, 34 trained and 15 further kinds | 88.7 % of 1,278 |
-| Construction and demolition material, not used in training | 87.7 % of 1,114 |
-| Unusual shapes, not used in training | 86.5 % of 1,635 |
-| **All** | **87.5 % of 4,027** |
+| Objects | Gripper alone | With the movements of the arm |
+|---|---|---|
+| Household objects and packaging, 34 trained and 15 further kinds | 88.7 % of 1,278 | 88.5 % of 1,295 |
+| Construction and demolition material, not used in training | 87.7 % of 1,114 | 88.5 % of 1,203 |
+| Unusual shapes, not used in training | 86.5 % of 1,635 | 88.0 % of 1,518 |
+| **All** | **87.5 % of 4,027** | **88.3 % of 4,016** |
 
-In the same test, a random choice among the allowed grasps reached 86.9 %. Most of the success therefore comes from the generated grasps and the contact checks, and only little from the score.
+The 95 % confidence intervals for all objects are ±1 point. A random choice among the allowed grasps reached 86.9 % and 86.2 %. Most of the success therefore comes from the generated grasps and the contact checks, and only little from the score.
 
 ![Construction material](figures/fig11_construction_material.png)
 
