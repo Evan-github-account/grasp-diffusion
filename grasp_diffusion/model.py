@@ -157,7 +157,7 @@ class LargeJudge(nn.Module):
         super().__init__()
         u, v = torch.meshgrid(torch.linspace(-1, 1, PATCH[0]), torch.linspace(-1, 1, PATCH[1]), indexing="ij")
         self.register_buffer("place", torch.stack([u.abs(), v.abs()])[None], persistent=False)
-        self.net = nn.Sequential(nn.Conv2d(10, 48, 3, 1, 1, bias=False), nn.BatchNorm2d(48), nn.SiLU(True), Res(48, 48), Res(48, 96, 2), Res(96, 96), Res(96, 160, 2), Res(160, 160), Res(160, 192, 2), nn.Flatten())
+        self.net = nn.Sequential(nn.Conv2d(10, 32, 3, 1, 1, bias=False), nn.BatchNorm2d(32), nn.SiLU(True), Res(32, 64, 2), Res(64, 64), Res(64, 128, 2), Res(128, 128), Res(128, 192, 2), nn.Flatten())
         self.head = nn.Sequential(nn.Linear(192 * PATCH[0] * PATCH[1] // 64 + 5, 256), nn.SiLU(True), nn.Dropout(.2), nn.Linear(256, 96), nn.SiLU(True), nn.Linear(96, 1))
 
     def forward(self, patch, extra):

@@ -23,8 +23,8 @@ class Limits:
     samples: int = 48                           # grasps generated per object; the best ones are chosen from them
     explain: bool = False                       # predict: generate grasps for objects below others too, only to report them in "rejected"
     per_object: int = 3                         # grasps returned per object, at most
-    along: float = .012                         # m, position error (1 sigma) in x that a grasp has to survive; 0 = no refinement
-    across: float = .006                        # m, the same in y
+    along: float = .012                         # m, 0 = no refinement; for judges without position errors in their score: 1 sigma of the error in x
+    across: float = .006                        # m, the same in y (these two only for such judges)
     turn: float = 8.                            # deg
     rounds: int = 2                             # refinement steps
 

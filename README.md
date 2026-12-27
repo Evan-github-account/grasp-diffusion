@@ -10,7 +10,7 @@
 
 ## Abstract
 
-Picking objects from clutter requires a grasp that fits the object, avoids its neighbours and tolerates small position errors. Grasp Diffusion splits this into two tasks. A diffusion transformer proposes 48 continuous grasps for every object, and a small convolutional network scores each one from the surface around the jaws. The scoring network is trained on the proposals of the generator, so it learns to reject the generator's own mistakes. Both networks are trained only in simulation, on 34 kinds of objects with random size and deformation. In simulated picking from a moving conveyor, 302 of 324 picks succeeded (93 %), including 72 of 73 picks of unusual shapes and 37 of 38 picks of construction material that were never used in training. The model has not been tested on a real robot yet.
+Picking objects from clutter requires a grasp that fits the object, avoids its neighbours and tolerates small position errors. Grasp Diffusion splits this into two tasks. A diffusion transformer proposes 48 continuous grasps for every object, and a small convolutional network scores each one from the surface around the jaws. Both were first trained on geometric grasp labels and then on the outcome of about 500,000 simulated picks, in which a robot arm lifts the object and carries it away. The score is therefore an estimate of the probability that a grasp holds. All training took place in simulation, on 61 kinds of objects and random shapes. In piles that were not used for training, 94.9 % of 3,880 picks succeeded, compared with 88.3 % for version 1.0.0; for unusual shapes that were never used in training it is 94.3 %. The model has not been tested on a real robot yet.
 
 ## Contents
 
@@ -55,15 +55,15 @@ The arguments and results are described in [Interface](#interface).
 
 **Generator.** The input is 256 points on the object and 128 points around it, encoded into 48 tokens. Starting from Gaussian noise, the decoder predicts the clean grasps in 8 denoising steps with a cosine schedule.
 
-**Discriminator.** A small CNN sees a 16 × 8 cm patch of the height map, aligned with the gripper, together with the pose. It is trained on proposals of the generator, good and bad.
+**Discriminator.** A small CNN sees a 16 × 8 cm patch of the height map, aligned with the gripper, together with the pose. It was trained on the outcome of simulated picks and estimates the probability that the grasp holds while the arm moves, position errors included.
 
 **Removal.** A separate step then drops grasps that cannot be executed; see [below](#collision-and-stacking-removal).
 
-**Refinement.** The best remaining grasps of each object move towards the middle of the region with high scores, so they tolerate position errors better. They are checked again afterwards, because they have moved.
+**Refinement.** The best remaining grasps of each object move towards the middle of the region with high scores. They are checked again afterwards, because they have moved.
 
 ![Networks](figures/fig2_networks.png)
 
-**Figure 2. Network layers.** (a) Generator: 48 noisy grasps attend to 48 tokens of the object and become clean grasps. (b) One decoder block; the noise level $t$ scales and shifts the normalised features. (c) Discriminator: every solid is a feature map with its number of channels and its size; C joins the image features with the pose (height, lean along and across the jaws, total lean, opening width). The networks have 2.96 M and 0.49 M parameters.
+**Figure 2. Network layers.** (a) Generator: 48 noisy grasps attend to 48 tokens of the object and become clean grasps. (b) One decoder block; the noise level $t$ scales and shifts the normalised features. (c) Discriminator: its input is the height patch (3 maps), the position inside the patch (2) and the pose (5: height, lean along and across the jaws, total lean, opening width). Every solid is a feature map with its number of channels and its size; C joins the image features with the pose once more. The networks have 2.96 M and 1.68 M parameters.
 
 ![Denoising](figures/fig3_denoising.png)
 
@@ -132,9 +132,9 @@ The model misses half as many objects. It still misses about one in six, because
 | Successful picks | 82.3 % | 89.0 % | 89.3 % |
 | Objects with a grasp left | 1,671 | 1,206 | 1,176 |
 
-The success rate of the two methods is not measurably different. The grasps came from the networks of this repository; details and data are in the repository of Pick Filter.
+The success rate of the two methods is not measurably different. The grasps came from the networks of version 1.0.0; details and data are in the repository of Pick Filter.
 
-**Is the stacking test justified?** To find out, the gripper also picked the objects that the geometric test removes, in 600 simulated piles with recorded movements of the robot arm and three tries per object:
+**Is the stacking test justified?** To find out, the gripper also picked the objects that the geometric test removes, in 600 simulated piles with recorded movements of the robot arm and three tries per object (measured with the networks of version 1.0.0):
 
 | Object | Objects | Successful picks | Picks that lifted other objects too |
 |---|---|---|---|
@@ -145,25 +145,27 @@ Picking from below fails more often and drags other objects along, so the test s
 
 ## Training objects
 
-The networks were trained on 1,596 simulated scenes with 46,855 object views. The scenes contain 34 kinds of packaging and household objects:
+The labelled part of the training data consists of 2,992 simulated scenes with 87,870 object views. In addition, grasps were tried out in 5,000 simulated piles; see [How the networks were trained](#how-the-networks-were-trained). There are 61 kinds of objects and random shapes:
 
 | Group | Objects |
 |---|---|
-| Bottles and jugs | bottle, waisted bottle, milk bottle, milk jug, jug with handle, detergent bottle, trigger bottle, pump bottle |
-| Cans and jars | drink can, food can, flat can, spray can, jar |
+| Bottles and jugs | bottle, waisted bottle, large bottle, square bottle, milk bottle, milk jug, jug with handle, detergent bottle, trigger bottle, pump bottle, squeeze bottle, pill bottle |
+| Cans, tins and jars | drink can, slim can, tall can, crushed can, bottle can, plastic can, food can, flat can, spray can, paint can, fish tin, coffee tin, oil tin, jar, cream jar |
 | Cartons and paper | carton, milk carton, juice box, box, cardboard sheet, paper roll, egg box, carrier bag |
-| Containers | tray, cup, mug, bucket, basket, hinged box, multipack, pan |
+| Containers | tray, cup, mug, tub, bucket, basket, hinged box, multipack, pan |
 | Flat, thin or soft | lid, bag, crumpled film, tube, hanger |
+| Construction and demolition | timber beam, plank, plywood, broken lath, stone, concrete, brick, tile, gypsum board, foam block, foam corner, PVC pipe |
+| Random shapes | bodies put together at random, different every time |
 
 ![Training objects](figures/fig6_training_objects.png)
 
-**Figure 6. The 34 kinds of training objects,** shown with little deformation and not to scale. The prints are generic and show no real brands.
+**Figure 6. The 61 kinds of training objects and three random shapes,** shown with little deformation and not to scale. The prints are generic and show no real brands.
 
 **Random deformation as data augmentation.** No two objects are the same. Every object gets random proportions, a random size and a random deformation:
 
 | Variation | Range |
 |---|---|
-| Size | factor 0.75 to 1.32, in addition to the random proportions of each kind |
+| Size | factor of about 0.75 to 1.3, in addition to the random proportions of each kind |
 | Bend, twist and taper | random, applied smoothly to the whole object |
 | Dents | 0 to 3 per object |
 | Strength of the deformation | nearly intact, used or crushed (30 %, 45 % and 25 % of the objects), scaled by material: soft plastic and thin metal deform strongly, glass and steel hardly at all |
@@ -176,59 +178,65 @@ The networks were trained on 1,596 simulated scenes with 46,855 object views. Th
 
 **Figure 8. Labels of one training scene.** From left to right: the depth input shown as height, the object outlines, the best label at every position (darker is better), and up to three of the best labelled grasps per object.
 
-**Labels.** Labels come from the exact object geometry in the simulator. A grasp scores high when both jaws meet the same object, hold it by force closure at low friction and reach it without collision. The depth images contain simulated noise, blurred edges and missing regions.
+**Geometric labels.** The labels of the scenes come from the exact object geometry in the simulator. A grasp scores high when both jaws meet the same object, hold it by force closure at low friction and reach it without collision. The depth images contain simulated noise, blurred edges and missing regions.
+
+### How the networks were trained
+
+1. **Geometric labels.** Both networks learned from the labelled scenes, the discriminator also from the generator's own grasps.
+2. **Picks tried out.** The simulated gripper then tried grasps in 5,000 piles: about 72,000 grasps five times each and another 144,000 once. Every try had a random position error and a recorded movement of a robot arm that carried the object away.
+3. **Discriminator.** It learned how often each grasp held, so it can tell a grasp that merely fits from one that also survives the movement. Its score was then adjusted to the success rate in 500 piles kept out of the training.
+4. **Generator.** It was trained further with a mixture of grasps that held every time, its own grasps that the new discriminator rates highly, and geometric labels.
 
 ## Results
 
-All results were obtained in simulation. The picking tests used `removal="geometry"`; Figure 9 shows the default, `removal="model"`.
+All results were obtained in simulation, on scenes and piles that were not used for training.
 
 ![Predictions](figures/fig9_predictions.png)
 
-**Figure 9. Predictions on scenes not used for training.** Top: height computed from the depth image. Bottom: the best grasp per object. Objects without a mark have no grasp that passes all checks, or lie outside the requested area.
+**Figure 9. Predictions with the default settings.** Top: height computed from the depth image. Bottom: the best grasp per object. Objects without a mark have no grasp that passes all checks, or lie outside the requested area.
 
 ![Results](figures/fig10_results.png)
 
-**Figure 10. Evaluation on scenes not used for training.** (a) Share of objects with at least one good grasp (label score above 0.4) among the 48 samples. (b) Mean label score of the grasp the discriminator chooses, the best of the 48 samples, and the best labelled grasp (1,811 object views). (c) Predicted score against the mean label score; bins with fewer than 100 grasps are left out.
+**Figure 10. Test on new piles.** (a) Successful picks with 95 % confidence intervals. The axis starts at 70 %. (b) Predicted score against the share of successful picks; the dashed line is a perfect prediction, and groups with fewer than 40 picks are left out.
 
-**Picking from a moving conveyor with a simulated robot arm.** Two tests with different objects:
+**Every object of a pile, carried by the arm.** The gripper picks every object that has an allowed grasp, each time from the untouched pile, with a random position error (standard deviation 12 mm, 6 mm and 6°) and a recorded movement of the simulated robot arm on its way to the bin. Both versions were tested on the same 600 piles, with `removal="geometry"` and no refinement:
 
-| Objects | First test | Second test, with construction material |
+| Objects | Version 1.0.0 | Version 1.1.0 |
 |---|---|---|
-| Kinds used in training | 48 of 50 | 82 of 89 |
-| Further cans, bottles and tubs, not used in training | 22 of 24 | 41 of 50 |
-| Construction and demolition material, not used in training | – | 37 of 38 |
-| Unusual shapes, not used in training (rings, cones, elbows, stars and others) | 22 of 22 | 50 of 51 |
-| **All** | **92 of 96 (96 %)** | **210 of 228 (92 %)** |
+| Household objects and packaging | 88.5 % of 1,295 | **96.9 % of 1,265** |
+| Construction and demolition material | 88.5 % of 1,203 | **93.6 % of 1,153** |
+| Unusual shapes, never used in training (rings, cones, elbows, stars and others) | 88.0 % of 1,518 | **94.3 % of 1,462** |
+| **All** | **88.3 % of 4,016** | **94.9 % of 3,880** |
+| All, random choice among the allowed grasps | 86.2 % | 91.5 % |
 
-The 95 % confidence intervals for all objects are about 90–98 % and 88–95 %. Both tests used the weights of this repository without the refinement step.
+The 95 % confidence intervals for all objects are ±1.0 and ±0.7 points. The number of failed picks fell by more than half. Version 1.1.0 finds an allowed grasp for about 3 % fewer objects.
 
-**Every object of a pile, with position errors.** This test is harder. The gripper picks every object that has an allowed grasp, each time from the untouched pile and with a random position error (standard deviation 12 mm, 6 mm and 6°). It was made twice, each time with 600 new piles and no refinement: with the gripper alone, which lifts the object and carries it sideways, and with recorded movements of the simulated robot arm on its way to the bin:
+With the default `removal="model"`, version 1.1.0 was tested as published, on the same piles:
 
-| Objects | Gripper alone | With the movements of the arm |
+| Objects | Without refinement | With refinement (default) |
 |---|---|---|
-| Household objects and packaging, 34 trained and 15 further kinds | 88.7 % of 1,278 | 88.5 % of 1,295 |
-| Construction and demolition material, not used in training | 87.7 % of 1,114 | 88.5 % of 1,203 |
-| Unusual shapes, not used in training | 86.5 % of 1,635 | 88.0 % of 1,518 |
-| **All** | **87.5 % of 4,027** | **88.3 % of 4,016** |
+| Household objects and packaging | 95.5 % of 1,246 | 95.7 % of 1,246 |
+| Construction and demolition material | 93.4 % of 1,113 | 93.5 % of 1,113 |
+| Unusual shapes, never used in training | 93.8 % of 1,417 | 94.4 % of 1,417 |
+| **All** | **94.3 % of 3,776** | **94.6 % of 3,776** |
 
-The 95 % confidence intervals for all objects are ±1 point. A random choice among the allowed grasps reached 86.9 % and 86.2 %. Most of the success therefore comes from the generated grasps and the contact checks, and only little from the score.
+The refinement makes no measurable difference with these networks.
 
-![Construction material](figures/fig11_construction_material.png)
+**The score.** In version 1.1.0 it is close to the probability of success in this simulation: picks with scores above 0.9 succeeded in 97 to 98 % of the cases, depending on the settings. Between 0.5 and 0.8 it is too optimistic by up to about 25 points. If an object may also be left for later, for example because it can be seen again, a higher `Limits(min_score=...)` avoids uncertain picks. The default of 0.02 removes almost nothing.
 
-**Figure 11. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
+**Picking from a moving conveyor with a simulated robot arm.** Here the gain in reliability has not been confirmed. In a comparison on 28 runs, which were also meant for tuning the lowest accepted score, both versions delivered 94 % of their picks to the bin; the new one made more of them in the same time:
 
-**More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. In 180 simulated piles with 1,797 objects:
-
-| Grasps generated per object | Objects with an allowed grasp | Objects picked successfully |
+| | Version 1.0.0, lowest score 0.25 | Version 1.1.0, lowest score 0.5 |
 |---|---|---|
-| 48 (default) | 65.1 % | 58.2 % |
-| 96 | 67.4 % | 59.6 % |
-| 192 | 68.4 % | 60.8 % |
-| 384 | 69.3 % | 61.8 % |
+| Picks | 448 | 499 |
+| Delivered to the bin | 420 (93.8 %) | 468 (93.8 %) |
+| Objects lost on the way | 18 | 21 |
 
-More objects get a grasp; the chosen grasps themselves do not become more reliable.
+A final test on runs without any tuning was only made with version 1.0.0, in two parts: 92 of 96 (96 %) and 210 of 228 picks (92 %) succeeded.
 
-To recompute the numbers of Figure 10 (b) and of the tests:
+**More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. With version 1.0.0, 384 instead of 48 grasps raised the share of objects with an allowed grasp from 65.1 % to 69.3 %, in 180 simulated piles; the chosen grasps did not become more reliable. This was not repeated with version 1.1.0.
+
+To recompute the numbers of the tests from the files in `results/`:
 
 ```
 python scripts/evaluate.py
@@ -238,7 +246,7 @@ python scripts/evaluate.py
 
 With a GPU, the networks and most of the geometry run on it. Small steps remain on the CPU because they are faster there, such as the median filter and connected regions. Without a GPU everything runs on the CPU. Both ways give the same height maps and grasps in the examples, up to rounding.
 
-One image of 25 to 30 objects takes about 0.16 s on a laptop with an RTX 3050 Ti, everything included. The stacking network needs about 6 ms of that. Without the refinement (`Limits(along=0)`) it is faster.
+One image of 25 to 30 objects takes about 0.18 s on a laptop with an RTX 3050 Ti, everything included. The stacking network needs about 6 ms of that. Without the refinement (`Limits(along=0)`) it takes about 0.11 s.
 
 ## Interface
 
@@ -264,7 +272,7 @@ One image of 25 to 30 objects takes about 0.16 s on a laptop with an RTX 3050 Ti
 | `labels` | the object id per pixel that was used (not sorted) |
 | `rejected` | best grasp of every object without an allowed one, with the `reason`; must not be executed. Objects below another one are only listed with `Limits(explain=True)`, because generating grasps for them takes time |
 
-`Limits` sets the largest lean, the range of widths, the number of grasps generated (`samples`) and returned (`per_object`) per object, and the position errors assumed by the refinement.
+`Limits` sets the largest lean, the range of widths, the number of grasps generated (`samples`) and returned (`per_object`) per object, and the lowest accepted score (`min_score`). `Limits(along=0)` switches the refinement off.
 
 ## Training
 
@@ -304,11 +312,11 @@ As a check, the networks were fine-tuned with 95 simulated frames of constructio
 
 | | Before | After |
 |---|---|---|
-| Good label scored above bad one | 85.4 % | 87.5 % |
-| Good labels that are proposed | 77.4 % | 77.6 % |
-| Highest score is a good label | 45.5 % | 49.5 % |
+| Good label scored above bad one | 82.0 % | 85.6 % |
+| Good labels that are proposed | 75.8 % | 76.6 % |
+| Highest score is a good label | 25.2 % | 28.7 % |
 
-The gain is small because the networks already knew this kind of image. The numbers were measured before mixed precision was added to the program. Fine-tuning with labels of real images has not been tested yet.
+The gain is small because the networks already knew this kind of image. The last number is low because the released networks rate grasps by whether they hold during the movement, not by the geometric rule used for these labels, and because grasps without a label count as not good. Fine-tuning with labels of real images has not been tested yet.
 
 ### Training from nothing
 
@@ -324,7 +332,7 @@ Both use AdamW with a one-cycle schedule and a moving average of the weights. If
 
 The program has been tested to run and to write usable files, but a complete training with it has not been evaluated yet.
 
-The released networks were trained in the same way with 1,596 simulated scenes in which all possible grasps were labelled, and the discriminator also learned from the generator's own grasps; see the [model card](MODEL_CARD.md#training).
+The released networks were first trained in a similar way with simulated scenes, and then with the outcome of simulated picks; see [How the networks were trained](#how-the-networks-were-trained). The second part needs a simulator and is not included.
 
 ### Is the result better?
 
@@ -371,7 +379,7 @@ Grasps wider than `opening` are removed; predicted widths reach up to 12.5 cm. T
 grasp_diffusion/   networks, prediction, drawing (collision and stacking removal: package pick-filter)
 weights/           trained weights
 examples/          three simulated scenes that were not used for training
-results/           evaluation data behind Figure 10 and the tables
+results/           evaluation data behind Figure 10 and the tests
 scripts/           evaluation
 figures/           all figures (PNG)
 tests/             automatic tests
@@ -388,7 +396,8 @@ Run the tests with `pip install -e ".[dev]"` and `python -m pytest`. See [CONTRI
 - Not yet tested on a real robot. Expect a gap between simulated and real depth images, friction and object weight.
 - Trained for one angular gripper with a maximum opening of about 17 cm. Parallel and other grippers need changes and have not been tested; see [Supported grippers](#supported-grippers).
 - Trained with a camera looking down on a flat surface. Side grasps are not possible.
-- The score estimates grasp quality from geometry. It is not the probability of success on a real robot.
+- The score is a probability of success in the simulation. On a real robot it can be off, so choose your own `min_score` there.
+- The better success rate was measured on piles at rest. On the moving conveyor it has not been confirmed.
 - The stacking network misses about one in six objects that lie below another one.
 - Always check reachability and collisions with your own robot before executing a grasp.
 - The training data and the code of the original training are not included; you can [train the networks](#training) with your own.

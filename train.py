@@ -71,7 +71,7 @@ def fit(folder, out=WEIGHTS.with_name("trained.pt"), steps=30000, score_steps=15
     a, b = rate(net.net.gen, judge_of(old["discriminator"]).to(dev).eval(), held), rate(gen, dis, held)
     cpu = lambda m: {k: v.detach().cpu() for k, v in m.state_dict().items()}
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    torch.save(dict(generator=cpu(gen), discriminator=cpu(dis), version=old.get("version", 1)), out)
+    torch.save(dict(generator=cpu(gen), discriminator=cpu(dis), version=1), out)
     say(f"\nheld-out frames ({sum(len(i['pose']) for i in held)} labels)          released  trained")
     for k, t in (("order", "good label scored above bad one"), ("proposed", "good labels that are proposed"), ("first", "highest score is a good label")):
         say(f"  {t:<36} {100 * a[k]:5.1f} %  {100 * b[k]:5.1f} %")

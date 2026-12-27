@@ -1,48 +1,45 @@
 """Recomputes the numbers of the README from results/.
 
-held_out_scores.npz: label (n, 48) = label score of every generated grasp; predicted (n, 48) = score of the discriminator; best_label (n,) = best labelled grasp.
-further_objects.npz: outcome y and score q of every pick with position errors. conveyor_test.csv: picks with the simulated arm.
-removal_test.csv: picks of objects the stacking test keeps and removes. samples_test.csv: more generated grasps per object.
-arm_movement_test.csv: every object of a pile with position errors and the movements of the arm.
+arm_movement_test.csv: every object of a pile, picked with position errors and the movements of the arm; both versions of the weights.
+conveyor_comparison.csv: both versions on the same runs of the moving conveyor. conveyor_test.csv: second final test of version 1.0.0.
+removal_test.csv: picks of objects the stacking test keeps and removes. samples_test.csv: more generated grasps per object. Both with version 1.0.0.
 """
 import csv
 from pathlib import Path
 
 import numpy as np
 
+RESULTS = Path(__file__).resolve().parents[1] / "results"
+
 
 def main():
-    z = np.load(Path(__file__).resolve().parents[1] / "results/held_out_scores.npz")
-    q, p = z["label"], z["predicted"]
-    chosen = q[np.arange(len(q)), p.argmax(1)]
-    print(f"object views                         {len(q)}")
-    print(f"mean label score, one random sample  {q.mean():.3f}")
-    print(f"mean label score, chosen grasp       {chosen.mean():.3f}")
-    print(f"mean label score, best of 48         {q.max(1).mean():.3f}")
-    print(f"mean label score, best label         {z['best_label'].mean():.3f}")
-    print(f"objects with a good grasp (> 0.4)    {(q.max(1) > .4).mean():.3f}")
-    print(f"correlation of score and label       {np.corrcoef(q.ravel(), p.ravel())[0, 1]:.3f}")
-    z = np.load(Path(__file__).resolve().parents[1] / "results/further_objects.npz")
-    r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/conveyor_test.csv")))
-    print("\nsuccessful picks    every object of a pile     moving conveyor (second test)")
-    for n in ("household", "construction", "unseen", "all"):
-        y = np.concatenate([z[f"{k}/y"] for k in ("household", "construction", "unseen") if n in (k, "all")])
-        c = [x["result"] == "ok" for x in r if n in (x["group"], "all")]
-        print(f"  {n:<16} {100 * y.mean():5.1f} % of {len(y):<6}         {sum(c)} of {len(c)}")
+    r = list(csv.DictReader(open(RESULTS / "arm_movement_test.csv")))
+    print("every object of a pile, movements of the arm")
+    for w, removal, refined, c in (("1.0.0", "geometry", "no", "highest score"), ("1.0.0", "geometry", "no", "random"), ("1.1.0", "geometry", "no", "highest score"),
+                                   ("1.1.0", "geometry", "no", "random"), ("1.1.0", "model", "no", "highest score"), ("1.1.0", "model", "yes", "highest score")):
+        k = [x for x in r if (x["weights"], x["removal"], x["refinement"], x["choice"]) == (w, removal, refined, c)]
+        print(f"\n{w}, removal by {removal}, refinement: {refined}, choice: {c}")
+        for n in ("household", "construction", "unseen", "all"):
+            y = np.array([int(x["success"]) for x in k if n in (x["group"], "all")])
+            print(f"  {n:<14} {y.sum()} of {len(y)} = {100 * y.mean():.1f} % +- {196 * (y.var() / len(y)) ** .5:.1f}")
+        y, q = np.array([int(x["success"]) for x in k]), np.array([float(x["score"]) for x in k])
+        print(f"  Brier score    {((y - q) ** 2).mean():.3f}   " + "   ".join(f"score {a:.1f}-{a + .1:.1f}: {100 * y[u].mean():.0f} %" for a in (.5, .7, .9) for u in [(q >= a) & (q < a + .1 + 1e-9)] if u.any()))
 
-    r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/arm_movement_test.csv")))
-    print("\nwith the movements of the arm    highest score        random choice")
-    for n in ("household", "construction", "unseen", "all"):
-        k = [[int(x["success"]) for x in r if n in (x["group"], "all") and x["choice"] == c] for c in ("highest score", "random")]
-        print(f"  {n:<26} " + "    ".join(f"{100 * np.mean(v):5.1f} % of {len(v):<6}" for v in k))
+    r = list(csv.DictReader(open(RESULTS / "conveyor_comparison.csv")))
+    print("\nmoving conveyor, the same 28 runs")
+    for w in ("1.0.0", "1.1.0"):
+        k = [x["result"] for x in r if x["weights"] == w]
+        print(f"  {w}: {k.count('ok')} of {len(k)} = {100 * k.count('ok') / len(k):.1f} %, {k.count('lost')} lost on the way")
+    k = [x["result"] for x in csv.DictReader(open(RESULTS / "conveyor_test.csv"))]
+    print(f"  1.0.0, second final test: {k.count('ok')} of {len(k)}")
 
-    r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/removal_test.csv")))
+    r = list(csv.DictReader(open(RESULTS / "removal_test.csv")))
     print("\nstacking test")
     for b, n in (("0", "not below another object"), ("1", "below another object")):
         k = [x for x in r if x["below_another"] == b]
         t = sum(int(x["tries"]) for x in k)
         print(f"  {n:<26} {len(k)} objects, {100 * sum(int(x['successes']) for x in k) / t:.1f} % picked, others lifted too in {100 * sum(int(x['tries_with_others_lifted']) for x in k) / t:.1f} %")
-    r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/samples_test.csv")))
+    r = list(csv.DictReader(open(RESULTS / "samples_test.csv")))
     print("\ngrasps generated per object")
     for n in ("48", "96", "192", "384"):
         k = [x for x in r if x["samples"] == n]
