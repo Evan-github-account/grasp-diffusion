@@ -6,7 +6,7 @@
 
 ![Overview](figures/teaser.png)
 
-*From left to right: the depth input shown as height, the 48 proposals per object, the proposals with the highest scores, and the final grasp per object. Darker blue means a higher score.*
+*From left to right: the depth input shown as height, the 48 proposals per object, the grasps that are left after the checks (up to eight per object), and the best refined grasp of each object. Darker blue means a higher score.*
 
 ## Abstract
 
@@ -49,7 +49,7 @@ The arguments and results are described in [Interface](#interface).
 
 ![Architecture](figures/fig1_architecture.png)
 
-**Figure 1. Overview, with the real data of one object.** Points sampled from the depth image are encoded as tokens. The decoder turns noise into 48 grasps in 8 steps. A second network scores the height patch in front of the gripper for every grasp. The best grasps are refined and checked.
+**Figure 1. Overview, with the real data of one object.** Points sampled from the depth image are encoded as tokens. The decoder turns noise into 48 grasps in 8 steps. A second network scores the height patch in front of the gripper for every grasp. Grasps that cannot be executed are removed first; then the best of the remaining ones are refined and checked again.
 
 **Grasp.** A grasp is $(x, y, z, \psi, \ell_x, \ell_y, w)$: the tool centre point, the yaw, the lean of the approach direction (up to 30° from vertical) and the opening width. All values are continuous.
 
@@ -57,9 +57,9 @@ The arguments and results are described in [Interface](#interface).
 
 **Discriminator.** A small CNN sees a 16 × 8 cm patch of the height map, aligned with the gripper, together with the pose. It is trained on proposals of the generator, good and bad.
 
-**Refinement.** The best grasps move towards the middle of the region with high scores, so they tolerate position errors better.
-
 **Removal.** A separate step then drops grasps that cannot be executed; see [below](#collision-and-stacking-removal).
+
+**Refinement.** The best remaining grasps of each object move towards the middle of the region with high scores, so they tolerate position errors better. They are checked again afterwards, because they have moved.
 
 ![Networks](figures/fig2_networks.png)
 
@@ -96,7 +96,7 @@ grasps = net.remove_collisions(proposals)              # without the grasp netwo
 print(grasps["rejected"]["id"], grasps["rejected"]["reason"])
 ```
 
-`predict` runs both, followed by the refinement.
+`predict` works in this order: find objects below others, generate and score grasps for the rest, check them, keep the highest scores, refine, check again, and return the best ones. Checking comes before choosing: otherwise an object whose highest scores are all blocked would get no grasp, although a lower one may be possible.
 
 **Choosing the method.** `GraspPredictor` has an option for this step:
 
