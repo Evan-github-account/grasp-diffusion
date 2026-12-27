@@ -24,7 +24,7 @@ Requires Python 3.9 or newer. For a GPU, first install the matching build of [Py
 pip install -e .
 ```
 
-The weights are included in `weights/`.
+This also installs [Pick Filter](https://github.com/Evan-github-account/pick-filter) from GitHub, so [git](https://git-scm.com) is needed. The weights are included in `weights/`.
 
 ## Quick start
 
@@ -71,7 +71,7 @@ The arguments and results are described in [Interface](#interface).
 
 ## Collision and stacking removal
 
-The networks propose and score grasps for **every** object, including objects that lie under others. Whether a grasp can be executed is decided by a separate step. It combines geometric tests with a small network that finds objects below others, and it can be changed or switched off without touching the grasp networks.
+The networks propose and score grasps for **every** object, including objects that lie under others. Whether a grasp can be executed is decided by a separate step, so that a pick does not disturb the pile. It is the package [Pick Filter](https://github.com/Evan-github-account/pick-filter), which is installed together with this one and can also be used without it. It combines geometric tests with a small network that finds objects below others, and it can be changed or switched off without touching the grasp networks.
 
 ![Removal](figures/fig4_removal.png)
 
@@ -106,7 +106,7 @@ net = GraspPredictor(removal="geometry")     # heights beside the outline are co
 net = GraspPredictor(removal=None)           # no stacking and contact tests; only area, lean, width, depth, score and duplicates
 ```
 
-The contact tests (steps 3 and 5) are geometric in both methods. With `None`, a returned grasp may collide with other objects or belong to an object below another one, so use it only with a check of your own. On the command line: `python predict.py examples/scene_1.npz --removal geometry`.
+The contact tests (steps 3 and 5) are geometric in both methods. If the network cannot be loaded, a warning is given and `"geometry"` is used. With `None`, a returned grasp may collide with other objects or belong to an object below another one, so use it only with a check of your own. On the command line: `python predict.py examples/scene_1.npz --removal geometry`.
 
 ![Stacking network](figures/fig5_stacking_network.png)
 
@@ -121,7 +121,18 @@ The network has 0.12 M parameters. It was trained on 27,867 objects in 2,750 sim
 | Unusual shapes | 93 of 143 | 113 of 143 | 42 of 905 | 42 of 905 |
 | **All** | **334 of 502 (67 %)** | **420 of 502 (84 %)** | **172 of 2,621 (6.6 %)** | **156 of 2,621 (6.0 %)** |
 
-The model misses half as many objects. It still misses about one in six, because one view from above does not always show what lies on what. In 180 further piles, objects kept by either method were picked equally often (88 %); the better detection did not change the success rate measurably. 
+The model misses half as many objects. It still misses about one in six, because one view from above does not always show what lies on what.
+
+**Does the pile stay in place?** In 180 further simulated piles, the best grasp of every object was executed from the untouched pile, with position errors:
+
+| | No removal | Geometry | Model |
+|---|---|---|---|
+| Another object moved by more than 5 cm | 26.7 % | 14.3 % | 13.0 % |
+| Another object taken along | 2.8 % | 0 % | 0 % |
+| Successful picks | 82.3 % | 89.0 % | 89.3 % |
+| Objects with a grasp left | 1,671 | 1,206 | 1,176 |
+
+The success rate of the two methods is not measurably different. The grasps came from the networks of this repository; details and data are in the repository of Pick Filter.
 
 **Is the stacking test justified?** To find out, the gripper also picked the objects that the geometric test removes, in 600 simulated piles with recorded movements of the robot arm and three tries per object:
 
@@ -161,19 +172,23 @@ The networks were trained on 1,596 simulated scenes with 46,855 object views. Th
 
 **Figure 7. Random size and deformation.** Left: the undeformed object. Right: random samples as used in the scenes, to the same scale within each row.
 
+![Labels](figures/fig8_labels.png)
+
+**Figure 8. Labels of one training scene.** From left to right: the depth input shown as height, the object outlines, the best label at every position (darker is better), and up to three of the best labelled grasps per object.
+
 **Labels.** Labels come from the exact object geometry in the simulator. A grasp scores high when both jaws meet the same object, hold it by force closure at low friction and reach it without collision. The depth images contain simulated noise, blurred edges and missing regions.
 
 ## Results
 
-All results were obtained in simulation. The picking tests used `removal="geometry"`; Figure 8 shows the default, `removal="model"`.
+All results were obtained in simulation. The picking tests used `removal="geometry"`; Figure 9 shows the default, `removal="model"`.
 
-![Predictions](figures/fig8_predictions.png)
+![Predictions](figures/fig9_predictions.png)
 
-**Figure 8. Predictions on scenes not used for training.** Top: height computed from the depth image. Bottom: the best grasp per object. Objects without a mark have no grasp that passes all checks, or lie outside the requested area.
+**Figure 9. Predictions on scenes not used for training.** Top: height computed from the depth image. Bottom: the best grasp per object. Objects without a mark have no grasp that passes all checks, or lie outside the requested area.
 
-![Results](figures/fig9_results.png)
+![Results](figures/fig10_results.png)
 
-**Figure 9. Evaluation on scenes not used for training.** (a) Share of objects with at least one good grasp (label score above 0.4) among the 48 samples. (b) Mean label score of the grasp the discriminator chooses, the best of the 48 samples, and the best labelled grasp (1,811 object views). (c) Predicted score against the mean label score; bins with fewer than 100 grasps are left out.
+**Figure 10. Evaluation on scenes not used for training.** (a) Share of objects with at least one good grasp (label score above 0.4) among the 48 samples. (b) Mean label score of the grasp the discriminator chooses, the best of the 48 samples, and the best labelled grasp (1,811 object views). (c) Predicted score against the mean label score; bins with fewer than 100 grasps are left out.
 
 **Picking from a moving conveyor with a simulated robot arm.** Two tests with different objects:
 
@@ -198,9 +213,9 @@ The 95 % confidence intervals for all objects are about 90–98 % and 88–95 %.
 
 In the same test, a random choice among the allowed grasps reached 86.9 %. Most of the success therefore comes from the generated grasps and the contact checks, and only little from the score.
 
-![Construction material](figures/fig10_construction_material.png)
+![Construction material](figures/fig11_construction_material.png)
 
-**Figure 10. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
+**Figure 11. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
 
 **More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. In 180 simulated piles with 1,797 objects:
 
@@ -213,7 +228,7 @@ In the same test, a random choice among the allowed grasps reached 86.9 %. Most 
 
 More objects get a grasp; the chosen grasps themselves do not become more reliable.
 
-To recompute the numbers of Figure 9 (b) and of the tests:
+To recompute the numbers of Figure 10 (b) and of the tests:
 
 ```
 python scripts/evaluate.py
@@ -221,13 +236,13 @@ python scripts/evaluate.py
 
 ## Speed
 
-With a GPU, the networks, the height map, the search for raised areas and the contact checks run on it. Only small steps remain on the CPU, such as finding connected regions. Without a GPU everything runs on the CPU. The stacking network adds about 6 ms per image on the GPU and 15 ms on the CPU. Both ways give the same height maps and grasps in the examples, up to rounding.
+With a GPU, the networks and most of the geometry run on it. Small steps remain on the CPU because they are faster there, such as the median filter and connected regions. Without a GPU everything runs on the CPU. Both ways give the same height maps and grasps in the examples, up to rounding.
 
-One image of 25 to 30 objects takes about 0.24 s on a laptop with an RTX 3050 Ti, everything included, measured while other programs kept the CPU half busy. Without the refinement (`Limits(along=0)`) it is faster.
+One image of 25 to 30 objects takes about 0.16 s on a laptop with an RTX 3050 Ti, everything included. The stacking network needs about 6 ms of that. Without the refinement (`Limits(along=0)`) it is faster.
 
 ## Interface
 
-`GraspPredictor(weights, device, limits, removal="model").predict(depth, K, T, area, labels=None, unknown=True)`
+`GraspPredictor(weights, device, limits, removal="model", tool=None).predict(depth, K, T, area, labels=None, unknown=True)`
 
 | Input | Meaning |
 |---|---|
@@ -259,26 +274,28 @@ The model was trained and tested with an **angular gripper**: two jaws that swin
 |---|---|---|
 | Status | trained and tested in simulation | not tested |
 | Finger motion | tips swing inwards and move forward while closing | tips move straight towards each other |
-| `width` | converted to a jaw angle with `gripper.jaw_angle(width)` | used directly as the finger distance |
+| `width` | converted to a jaw angle with `AngularGripper().jaw_angle(width)` | used directly as the finger distance |
 | `pos` | lowest point the finger tips reach while closing | finger tips, at the same depth all the time |
-| Contact checks | match the gripper | must be adapted |
+| Contact checks | `pick_filter.AngularGripper` (default) | `pick_filter.ParallelGripper` |
 | Weights | use as they are | usable as a starting point; retraining is recommended |
 
-To adapt the code to a parallel gripper, edit `grasp_diffusion/gripper.py`:
+For a parallel gripper, give its size to the contact checks:
 
-1. `tip_rise` returns `np.zeros_like(angle)`, because the tips do not move forward.
-2. `tip_gap`, `jaw_angle` and `OPENING` describe the stroke of your gripper.
-3. `body_points` describes the shape of your open fingers and housing. It is used to detect contact with other objects.
+```python
+from pick_filter import ParallelGripper
 
-Also set `Limits(max_width=...)` to the stroke of your gripper; predicted widths reach up to 12.5 cm. The weights keep what they learned from the angular gripper, for example how much free space the open jaws need. Many parallel grippers need less space beside the object, so some possible grasps may be missed.
+net = GraspPredictor(tool=ParallelGripper(opening=.08, length=.05))    # metres
+```
+
+Grasps wider than `opening` are removed; predicted widths reach up to 12.5 cm. The weights keep what they learned from the angular gripper, for example how much free space the open jaws need. Many parallel grippers need less space beside the object, so some possible grasps may be missed.
 
 ## Repository
 
 ```
-grasp_diffusion/   networks, prediction, collision and stacking removal (checks.py, stacking.py; on the GPU: fast.py), gripper geometry, drawing
+grasp_diffusion/   networks, prediction, drawing (collision and stacking removal: package pick-filter)
 weights/           trained weights
 examples/          three simulated scenes that were not used for training
-results/           evaluation data behind Figure 9 and the tables
+results/           evaluation data behind Figure 10 and the tables
 scripts/           evaluation
 figures/           all figures (PNG)
 tests/             automatic tests

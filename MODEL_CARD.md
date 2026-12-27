@@ -7,7 +7,7 @@
 | Networks | Diffusion transformer (2.96 M parameters), CNN discriminator (0.49 M parameters) |
 | File | `weights/grasp_diffusion.pt`, 13.8 MB |
 | SHA-256 | `5c71fce32b19c328d1cecd7febd33362cd011c824d4238fff5eb9edc0e02f051` |
-| Stacking network | `weights/stacking.pt`, 0.12 M parameters, 0.5 MB; finds objects below others, see the [README](README.md#collision-and-stacking-removal) |
+| Stacking network | in the package [Pick Filter](https://github.com/Evan-github-account/pick-filter), 0.12 M parameters; finds objects below others |
 | Licence | Apache-2.0 |
 
 ## Intended use
@@ -48,6 +48,6 @@ Objects below others, 300 new simulated piles: the stacking network finds 420 of
 ## Limitations
 
 - Not tested on a real robot or with real depth images.
-- Valid for one gripper geometry, described in `grasp_diffusion/gripper.py`.
+- Valid for one gripper geometry, described in `pick_filter.AngularGripper`.
 - Approach directions of at most 30° from vertical.
 - Transparent and reflective objects, which often have no valid depth, are only modelled by random missing regions.
