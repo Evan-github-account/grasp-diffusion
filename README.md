@@ -196,14 +196,17 @@ In the same test, a random choice among the allowed grasps reached 86.9 %. Most 
 
 **Figure 9. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
 
-To recompute the numbers of Figure 8 (b) and of the tests, and to redraw the figures:
+To recompute the numbers of Figure 8 (b) and of the tests:
 
 ```
 python scripts/evaluate.py
-pip install -e ".[figures]"
-python scripts/make_figures.py
-python scripts/make_architecture.py
 ```
+
+## Speed
+
+With a GPU, the networks, the height map, the search for raised areas and the contact checks run on it. Only small steps remain on the CPU, such as finding connected regions. Without a GPU everything runs on the CPU. Both ways give the same height maps and grasps in the examples, up to rounding.
+
+One image of 25 to 30 objects takes about 0.24 s on a laptop with an RTX 3050 Ti, everything included, measured while other programs kept the CPU half busy. Without the refinement (`Limits(along=0)`) it is faster.
 
 ## Interface
 
@@ -228,7 +231,7 @@ python scripts/make_architecture.py
 | `id` | object the grasp belongs to |
 | `labels` | the object id per pixel that was used (not sorted) |
 
-`rejected` holds the best grasp of every object without an allowed one, with the `reason`. These grasps must not be executed.
+`rejected` holds the best grasp of every object without an allowed one, with the `reason`. These grasps must not be executed. Objects below another one are only listed with `Limits(explain=True)`, because generating grasps for them takes time.
 
 `Limits` sets the largest lean, the range of widths, the number of grasps generated (`samples`) and returned (`per_object`) per object, and the position errors assumed by the refinement.
 
@@ -246,11 +249,11 @@ More objects get a grasp; the chosen grasps themselves do not become more reliab
 ## Repository
 
 ```
-grasp_diffusion/   networks, prediction, collision and stacking removal (checks.py), gripper geometry, drawing
+grasp_diffusion/   networks, prediction, collision and stacking removal (checks.py; on the GPU: fast.py), gripper geometry, drawing
 weights/           trained weights
 examples/          three simulated scenes that were not used for training
 results/           evaluation data behind Figure 8 and the tables
-scripts/           evaluation and figures
+scripts/           evaluation
 figures/           all figures (PNG)
 tests/             automatic tests
 predict.py         command line example

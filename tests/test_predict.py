@@ -61,9 +61,9 @@ def test_jaw_width():
     assert np.allclose(gr.tip_gap(gr.jaw_angle(.06)), .06)
 
 
-def test_every_object_is_reported(net):
+def test_every_object_is_reported():
     from grasp_diffusion.predictor import REASONS
-    g, _ = run(net)
+    g, _ = run(GraspPredictor(device="cpu", limits=Limits(explain=True)))
     r = g["rejected"]
     assert not set(g["id"]) & set(r["id"]) and len(set(r["id"])) == len(r["id"])
     seen = {int(o) for o in np.unique(g["labels"][g["labels"] >= 0]) if (g["labels"] == o).sum() > 600}
@@ -82,3 +82,14 @@ def test_model_and_filter_on_their_own(net):
     assert (np.unique(a["id"], return_counts=True)[1] == net.lim.samples).all() and (np.diff(a["score"]) <= 0).all()
     g = net.remove_collisions(a)
     assert 3 <= len(np.unique(g["id"])) < len(np.unique(a["id"])) and set(g["id"]) | set(g["rejected"]["id"]) == set(a["id"])
+
+
+@pytest.mark.parametrize("n", [1, 2, 3])
+def test_gpu_geometry_gives_the_same(net, n):
+    """The torch version of the geometry (used with a GPU, here on the CPU) against the numpy version."""
+    a, _ = run(net, n, labels=n != 2)
+    other = GraspPredictor(device="cpu")
+    other.gpu = True
+    b, _ = run(other, n, labels=n != 2)
+    assert np.array_equal(a["labels"], b["labels"]) and np.array_equal(a["id"], b["id"])
+    assert all(np.allclose(a[k], b[k], atol=1e-5) for k in ("pos", "rot", "width", "score"))
