@@ -14,7 +14,7 @@ Picking objects from clutter requires a grasp that fits the object, avoids its n
 
 ## Contents
 
-[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Collision and stacking removal](#collision-and-stacking-removal) · [Training objects](#training-objects) · [Results](#results) · [Speed](#speed) · [Interface](#interface) · [Supported grippers](#supported-grippers) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
+[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Collision and stacking removal](#collision-and-stacking-removal) · [Training objects](#training-objects) · [Results](#results) · [Speed](#speed) · [Interface](#interface) · [Fine-tuning](#fine-tuning) · [Supported grippers](#supported-grippers) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
 
 ## Installation
 
@@ -266,6 +266,50 @@ One image of 25 to 30 objects takes about 0.16 s on a laptop with an RTX 3050 Ti
 
 `Limits` sets the largest lean, the range of widths, the number of grasps generated (`samples`) and returned (`per_object`) per object, and the position errors assumed by the refinement.
 
+## Fine-tuning
+
+`finetune.py` continues the training of both networks with your own labelled frames, for example to adapt them to your camera and objects. The generator learns from the good grasps, the discriminator from good and bad ones.
+
+1. Label frames with [Grasp Annotator](https://github.com/Evan-github-account/grasp-annotator), good and bad grasps, and export them.
+2. Start the training:
+
+```
+python finetune.py path/to/exported
+python predict.py examples/scene_1.npz --weights weights/finetuned.pt
+```
+
+3. Compare the numbers before and after, which are printed for frames that were not used for training (every fifth one):
+
+| Number | Meaning |
+|---|---|
+| Good label scored above bad one | 50 % = guessing, 100 % = perfect |
+| Good labels that are proposed | how often the generator proposes a grasp close to a good label |
+| Highest score is a good label | how often the best rated proposal is close to a good label |
+
+"Close" means within 2 cm, 20° of yaw and 15° of lean. A grasp that nobody labelled counts as not good, so the last number is a lower limit.
+
+At least 5 frames are needed. As a rule of thumb, start with 50 to 100 frames with 10 or more grasps each, a third or more of them bad, and with the objects, light and heights of the later use. To keep what they know, the networks also repeat their old answers during the training; `--keep .3` gives your labels more weight, `--keep .7` less. Use the new weights only if the numbers improve, and test them on your robot at low speed first.
+
+As a check, the networks were fine-tuned with 95 simulated frames of construction material and household items, labelled automatically (2,217 good and 3,632 bad grasps for training, 1,467 grasps in 19 held-out frames):
+
+| | Before | After |
+|---|---|---|
+| Good label scored above bad one | 85.4 % | 87.5 % |
+| Good labels that are proposed | 77.4 % | 77.6 % |
+| Highest score is a good label | 45.5 % | 49.5 % |
+
+The gain is small because the networks already knew this kind of image. Fine-tuning with labels of real images has not been tested yet. This run took 9 minutes on a laptop GPU that was also busy with other work.
+
+Each frame is one `.npz` file, which you can also write yourself:
+
+| Entry | Content |
+|---|---|
+| `depth` (h, w) | depth image, integers in mm or floats in m, 0 = none |
+| `K` (3, 3), `T` (3, 4), `area` (4) | as in [Interface](#interface) |
+| `pose` (n, 7) | x, y, z of the tool centre point [m], yaw, lean x, lean y [rad], width [m] |
+| `good` (n) | true or false |
+| `labels` (h, w) | optional: object id per pixel, -1 = none |
+
 ## Supported grippers
 
 The model was trained and tested with an **angular gripper**: two jaws that swing about fixed shafts. A grasp only states the tool centre point, the orientation and the distance between the finger tips at contact, so a **parallel gripper** can use the same output format.
@@ -300,6 +344,7 @@ scripts/           evaluation
 figures/           all figures (PNG)
 tests/             automatic tests
 predict.py         command line example
+finetune.py        training with your own labelled frames
 MODEL_CARD.md      intended use, training details, evaluation
 ```
 
@@ -313,7 +358,7 @@ Run the tests with `pip install -e ".[dev]"` and `python -m pytest`. See [CONTRI
 - The score estimates grasp quality from geometry. It is not the probability of success on a real robot.
 - The stacking network misses about one in six objects that lie below another one.
 - Always check reachability and collisions with your own robot before executing a grasp.
-- The training code and training data are not included.
+- The training data and the code of the original training are not included; the networks can be [fine-tuned](#fine-tuning).
 
 ## License
 
