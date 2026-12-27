@@ -7,6 +7,7 @@
 | Networks | Diffusion transformer (2.96 M parameters), CNN discriminator (0.49 M parameters) |
 | File | `weights/grasp_diffusion.pt`, 13.8 MB |
 | SHA-256 | `5c71fce32b19c328d1cecd7febd33362cd011c824d4238fff5eb9edc0e02f051` |
+| Stacking network | `weights/stacking.pt`, 0.12 M parameters, 0.5 MB; finds objects below others, see the [README](README.md#collision-and-stacking-removal) |
 | Licence | Apache-2.0 |
 
 ## Intended use
@@ -41,6 +42,8 @@ Both use an exponential moving average of the weights and mixed precision. Toget
 | Mean label score of the best labelled grasp | 0.78 |
 
 The gap between the first two rows shows the main weakness: the discriminator often misses the best sample.
+
+Objects below others, 300 new simulated piles: the stacking network finds 420 of 502 with 156 false alarms among 2,621 other objects; the geometric method finds 334 with 172 false alarms. The picking tests in the README were made with the geometric method.
 
 ## Limitations
 

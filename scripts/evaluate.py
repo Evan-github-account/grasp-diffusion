@@ -41,6 +41,14 @@ def main():
         k = [x for x in r if x["samples"] == n]
         print(f"  {n:>4}: {100 * np.mean([x['allowed'] == '1' for x in k]):.1f} % of {len(k)} objects have an allowed grasp, {100 * np.mean([int(x['successes_of_3']) / 3 for x in k]):.1f} % picked")
 
+    r = list(csv.DictReader(open(Path(__file__).resolve().parents[1] / "results/stacking_test.csv")))
+    print("\nobjects below another one, found by geometry / model (true: carries more than 20 % of the weight of another object)")
+    for n in ("household", "construction", "unseen", "all"):
+        k = [x for x in r if n in (x["objects"], "all")]
+        y = np.array([float(x["carried_share_of_weight"]) > .2 for x in k])
+        p = [np.array([x[m] == "1" for x in k]) for m in ("geometry_below", "model_below")]
+        print(f"  {n:<13} found " + " / ".join(f"{(q & y).sum()} of {y.sum()}" for q in p) + "   false alarms " + " / ".join(f"{(q & ~y).sum()} of {(~y).sum()}" for q in p))
+
 
 if __name__ == "__main__":
     main()

@@ -8,6 +8,7 @@
 - `Limits.samples` sets the number of grasps generated per object.
 - Geometry (height map, raised areas, contact checks) runs on the GPU when there is one, with the same results; CPU otherwise.
 - `predict` no longer generates grasps for objects below others, which saves time. `Limits(explain=True)` reports them again.
+- New option `GraspPredictor(removal=...)`: `"model"` (new default) finds objects below others with a small network, `"geometry"` works as before, `None` switches the stacking and contact tests off. The model misses half as many of these objects.
 - Removed the scripts that drew the figures.
 - Fixed: with the refinement switched off, the limit of grasps per object was ignored.
 
