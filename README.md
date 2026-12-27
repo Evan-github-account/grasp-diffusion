@@ -14,7 +14,7 @@ Picking objects from clutter requires a grasp that fits the object, avoids its n
 
 ## Contents
 
-[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Supported grippers](#supported-grippers) · [Training objects](#training-objects) · [Results](#results) · [Interface](#interface) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
+[Installation](#installation) · [Quick start](#quick-start) · [Method](#method) · [Collision and stacking removal](#collision-and-stacking-removal) · [Supported grippers](#supported-grippers) · [Training objects](#training-objects) · [Results](#results) · [Interface](#interface) · [Repository](#repository) · [Limitations](#limitations) · [License](#license)
 
 ## Installation
 
@@ -55,7 +55,9 @@ print(grasps["pos"][0], grasps["approach"][0], grasps["score"][0])
 
 **Discriminator.** A small CNN sees a 16 × 8 cm patch of the height map, aligned with the gripper, together with the pose. It is trained on proposals of the generator, good and bad.
 
-**Refinement and checks.** The best grasps move towards the middle of the region with high scores, so they tolerate position errors better. Grasps that touch other objects, belong to an object lying under another one, or exceed the limits of the gripper are removed.
+**Refinement.** The best grasps move towards the middle of the region with high scores, so they tolerate position errors better.
+
+**Removal.** A separate algorithm without a network then drops grasps that cannot be executed; see [below](#collision-and-stacking-removal).
 
 ![Networks](figures/fig2_networks.png)
 
@@ -64,6 +66,44 @@ print(grasps["pos"][0], grasps["approach"][0], grasps["score"][0])
 ![Denoising](figures/fig3_denoising.png)
 
 **Figure 3. Denoising.** Top view of one object (dark grey) and its neighbours (light grey). Each line is one of the 48 grasps, drawn along the opening direction with its predicted width.
+
+## Collision and stacking removal
+
+The networks propose and score grasps for **every** object, including objects that lie under others. Whether a grasp can be executed is decided afterwards by a separate algorithm. It uses only geometry: nothing in it is trained, and it can be adjusted or replaced without touching the weights.
+
+![Removal](figures/fig4_removal.png)
+
+**Figure 4. Before and after the removal.** Top: the best grasp of every object, straight from the model. Bottom: the grasps that remain, and the reason why the other objects have none (marks beyond the edge of the picture are not shown).
+
+**Input:** height map, object id per cell, all proposed grasps. **Output:** the grasps that can be executed, and one reason for every object without any.
+
+| Step | Test | Grasp is removed when |
+|---|---|---|
+| 1. Hidden areas | Cells the camera cannot see get the height of the highest cell beside them | never; this makes the next steps careful |
+| 2. Stacking | Compare the height on both sides of the visible outline of an object | something else is more than 1 cm higher along more than 12 % of the outline: the object lies below it |
+| 3. Open gripper | Place the fingers and the housing at the grasp and compare them with the height map | the gripper would have to be raised by 12 mm or more to stay clear |
+| 4. Limits | Finger tips below the top of the object, opening, lean, score | less than 14 mm deep, an opening outside 20 to 125 mm, a lean over 30°, or a score of 0.02 or less |
+| 5. Closing | Follow the finger tips from open to closed | a finger would sweep into another object |
+| 6. Duplicates | Keep the highest scores | two better grasps lie within 25 mm, or the object already has 3 |
+
+The two parts can be used on their own:
+
+```python
+proposals = net.propose(depth, K, T, area, labels)     # model only: every object, every grasp
+grasps = net.remove_collisions(proposals)              # geometry only
+print(grasps["rejected"]["id"], grasps["rejected"]["reason"])
+```
+
+`predict` runs both, with the refinement in between.
+
+**Is the stacking test justified?** To find out, the gripper also picked the objects that this test removes, in 600 simulated piles with recorded movements of the robot arm and three tries per object:
+
+| Object | Objects | Successful picks | Picks that lifted other objects too |
+|---|---|---|---|
+| Not below another one | 4,200 | 87.8 % | 0.2 % |
+| Below another one, otherwise allowed | 461 | 79.0 % | 3.9 % |
+
+Picking from below fails more often and drags other objects along, so the test stays. On a conveyor such an object becomes free once the one above it has been taken. Most objects without a grasp are blocked by contact as well, not by this test alone.
 
 ## Supported grippers
 
@@ -98,9 +138,9 @@ The networks were trained on 1,596 simulated scenes with 46,855 object views. Th
 | Containers | tray, cup, mug, bucket, basket, hinged box, multipack, pan |
 | Flat, thin or soft | lid, bag, crumpled film, tube, hanger |
 
-![Training objects](figures/fig4_training_objects.png)
+![Training objects](figures/fig5_training_objects.png)
 
-**Figure 4. The 34 kinds of training objects,** shown with little deformation and not to scale. The prints are generic and show no real brands.
+**Figure 5. The 34 kinds of training objects,** shown with little deformation and not to scale. The prints are generic and show no real brands.
 
 **Random deformation as data augmentation.** No two objects are the same. Every object gets random proportions, a random size and a random deformation:
 
@@ -111,9 +151,9 @@ The networks were trained on 1,596 simulated scenes with 46,855 object views. Th
 | Dents | 0 to 3 per object |
 | Strength of the deformation | nearly intact, used or crushed (30 %, 45 % and 25 % of the objects), scaled by material: soft plastic and thin metal deform strongly, glass and steel hardly at all |
 
-![Deformation](figures/fig5_deformation.png)
+![Deformation](figures/fig6_deformation.png)
 
-**Figure 5. Random size and deformation.** Left: the undeformed object. Right: random samples as used in the scenes, to the same scale within each row.
+**Figure 6. Random size and deformation.** Left: the undeformed object. Right: random samples as used in the scenes, to the same scale within each row.
 
 **Labels.** Labels come from the exact object geometry in the simulator. A grasp scores high when both jaws meet the same object, hold it by force closure at low friction and reach it without collision. The depth images contain simulated noise, blurred edges and missing regions.
 
@@ -121,13 +161,13 @@ The networks were trained on 1,596 simulated scenes with 46,855 object views. Th
 
 All results were obtained in simulation.
 
-![Predictions](figures/fig6_predictions.png)
+![Predictions](figures/fig7_predictions.png)
 
-**Figure 6. Predictions on scenes not used for training.** Top: height computed from the depth image. Bottom: the best grasp per object. Objects without a mark have no grasp that passes all checks, or lie outside the requested area.
+**Figure 7. Predictions on scenes not used for training.** Top: height computed from the depth image. Bottom: the best grasp per object. Objects without a mark have no grasp that passes all checks, or lie outside the requested area.
 
-![Results](figures/fig7_results.png)
+![Results](figures/fig8_results.png)
 
-**Figure 7. Evaluation on scenes not used for training.** (a) Share of objects with at least one good grasp (label score above 0.4) among the 48 samples. (b) Mean label score of the grasp the discriminator chooses, the best of the 48 samples, and the best labelled grasp (1,811 object views). (c) Predicted score against the mean label score; bins with fewer than 100 grasps are left out.
+**Figure 8. Evaluation on scenes not used for training.** (a) Share of objects with at least one good grasp (label score above 0.4) among the 48 samples. (b) Mean label score of the grasp the discriminator chooses, the best of the 48 samples, and the best labelled grasp (1,811 object views). (c) Predicted score against the mean label score; bins with fewer than 100 grasps are left out.
 
 **Picking from a moving conveyor with a simulated robot arm.** Two tests with different objects:
 
@@ -152,11 +192,11 @@ The 95 % confidence intervals for all objects are about 90–98 % and 88–95 %.
 
 In the same test, a random choice among the allowed grasps reached 86.9 %. Most of the success therefore comes from the generated grasps and the contact checks, and only little from the score.
 
-![Construction material](figures/fig8_construction_material.png)
+![Construction material](figures/fig9_construction_material.png)
 
-**Figure 8. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
+**Figure 9. Construction and demolition material in the tests,** not to scale. The model has never seen these 12 kinds in training.
 
-To recompute the numbers of Figure 7 (b) and of the tests, and to redraw the figures:
+To recompute the numbers of Figure 8 (b) and of the tests, and to redraw the figures:
 
 ```
 python scripts/evaluate.py
@@ -188,15 +228,28 @@ python scripts/make_architecture.py
 | `id` | object the grasp belongs to |
 | `labels` | the object id per pixel that was used (not sorted) |
 
-`Limits` sets the largest lean, the range of widths, the number of grasps per object and the position errors assumed by the refinement.
+`rejected` holds the best grasp of every object without an allowed one, with the `reason`. These grasps must not be executed.
+
+`Limits` sets the largest lean, the range of widths, the number of grasps generated (`samples`) and returned (`per_object`) per object, and the position errors assumed by the refinement.
+
+**More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. In 180 simulated piles with 1,797 objects:
+
+| Grasps generated per object | Objects with an allowed grasp | Objects picked successfully |
+|---|---|---|
+| 48 (default) | 65.1 % | 58.2 % |
+| 96 | 67.4 % | 59.6 % |
+| 192 | 68.4 % | 60.8 % |
+| 384 | 69.3 % | 61.8 % |
+
+More objects get a grasp; the chosen grasps themselves do not become more reliable.
 
 ## Repository
 
 ```
-grasp_diffusion/   networks, prediction, contact checks, gripper geometry, drawing
+grasp_diffusion/   networks, prediction, collision and stacking removal (checks.py), gripper geometry, drawing
 weights/           trained weights
 examples/          three simulated scenes that were not used for training
-results/           evaluation data behind Figure 7
+results/           evaluation data behind Figure 8 and the tables
 scripts/           evaluation and figures
 figures/           all figures (PNG)
 tests/             automatic tests

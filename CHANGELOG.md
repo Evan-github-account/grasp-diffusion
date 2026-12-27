@@ -4,6 +4,8 @@
 
 - New architecture figures, drawn from the real data of one object, and one style for all figures.
 - New test results: construction and demolition material, a second conveyor test, and picks with position errors.
+- The collision and stacking removal is a separate step now: `propose` (model) and `remove_collisions` (geometry). `predict` gives the same grasps as before and also reports why an object has none.
+- `Limits.samples` sets the number of grasps generated per object.
 - Fixed: with the refinement switched off, the limit of grasps per object was ignored.
 
 ## 1.0.0

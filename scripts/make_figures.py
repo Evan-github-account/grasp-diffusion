@@ -1,5 +1,5 @@
 """Draws the figures of the README from the weights, examples/ and results/ (needs matplotlib).
-Figures 4, 5 and 8 show simulated objects and were rendered in the simulator.
+Figures 5, 6 and 9 show simulated objects and were rendered in the simulator.
 
     python scripts/make_figures.py            Figures 1 and 2: make_architecture.py
 """
@@ -41,6 +41,17 @@ for ax,n in zip(axs,(0,2,4,6,8)):
     ax.set_xlim(-13,13); ax.set_ylim(-13,13); ax.set_aspect("equal"); ax.set_title(f"$t={1-n/8:g}$"+(" (noise)" if n==0 else " (result)" if n==8 else ""),fontsize=8.5); ax.set_xticks([-10,0,10]); ax.set_yticks([-10,0,10]); ax.tick_params(length=2,labelsize=7)
 axs[0].set_ylabel("y (cm)",fontsize=8); axs[2].set_xlabel("x (cm)",fontsize=8)
 save(f,"fig3_denoising")
+# ---- removal: all objects, then what is left
+STYLE={"below another object":("Below another object","v","#c8372d"),"contact with something else":("Contact or no room for the jaws","s",ORANGE),"outside the area":("Outside the requested area","o","#8a8a8a"),"low score":("Low score","D","#7b5aa6")}
+f,axs=plt.subplots(2,3,figsize=(7.4,5.25),gridspec_kw=dict(wspace=.03,hspace=.12)); from grasp_diffusion.draw import project
+for n,s in enumerate(sc):
+    a=net.propose(s["depth"]/np.float32(1000),s["K"],s["T"],s["area"],s["labels"]); g=net.remove_collisions(a); r=g["rejected"]; all_=len(set(a["id"].tolist())); left=len(set(g["id"].tolist())); print("removal, scene",n+1,all_,"->",left)
+    for ax,q,t in ((axs[0,n],a,f"Scene {n+1}: {all_} objects"),(axs[1,n],g,f"{left} objects left")): ax.imshow(draw_grasps(s["rgb"],q,s["K"],s["T"])[:,260:1020]); ax.set_title(t,fontsize=8.5); ax.set_xticks([]),ax.set_yticks([]); [v.set_visible(False) for v in ax.spines.values()]
+    P=project(r["pos"],s["K"],s["T"])*2-[260,0]; why=np.array([w if w in STYLE else "contact with something else" for w in r["reason"]]); u=(P[:,0]>8)&(P[:,0]<752)&(P[:,1]>8)&(P[:,1]<712)
+    for w,(t,mk,c) in STYLE.items(): axs[1,n].scatter(*P[u&(why==w)].T,s=26,marker=mk,c=c,edgecolors="white",linewidths=.8,zorder=5)
+axs[0,0].set_ylabel("Model only",fontsize=8.5); axs[1,0].set_ylabel("After the removal",fontsize=8.5)
+f.legend(handles=[plt.Line2D([],[],ls="",marker=mk,color=c,markeredgecolor="white",markersize=6.5,label=t) for t,mk,c in STYLE.values()],loc="lower center",ncol=4,fontsize=8,frameon=False,bbox_to_anchor=(.51,.03),handletextpad=.2)
+save(f,"fig4_removal")
 # ---- 3 predictions
 f,axs=plt.subplots(2,3,figsize=(6.7,4.1),gridspec_kw=dict(wspace=.03,hspace=.04))
 for n,(s,g) in enumerate(zip(sc,G)):
@@ -50,7 +61,7 @@ for n,(s,g) in enumerate(zip(sc,G)):
 axs[0,0].set_ylabel("Input: height from depth",fontsize=8.5); axs[1,0].set_ylabel("Best grasp per object",fontsize=8.5)
 cm=matplotlib.colors.LinearSegmentedColormap.from_list("b",["#cce3fd","#519ced","#0e3d7e"]); b=f.colorbar(matplotlib.cm.ScalarMappable(cmap=cm),ax=axs[1,:],fraction=.018,pad=.012); b.set_label("Predicted score",fontsize=8); b.outline.set_visible(False); b.ax.tick_params(labelsize=7,length=2)
 h=f.colorbar(ih,ax=axs[0,:],fraction=.018,pad=.012); h.set_label("Height (cm)",fontsize=8); h.outline.set_visible(False); h.ax.tick_params(labelsize=7,length=2)
-save(f,"fig6_predictions")
+save(f,"fig7_predictions")
 # ---- 4 results on held-out scenes
 r=[(a/1000,b) for a,b in np.loadtxt("results/generator_training.csv",delimiter=",",skiprows=1)]
 z=np.load("results/held_out_scores.npz"); q,sc_,best=z["label"],z["predicted"],z["best_label"]; N=len(q); ch=q[np.arange(N),sc_.argmax(1)]
@@ -65,7 +76,7 @@ for a,l in zip(axs,"abc"):
     a.grid(axis="x" if l=="b" else "y",color=GRID,lw=.6); a.set_axisbelow(True); a.set_title(f"({l})",loc="left",fontsize=9,weight="bold"); a.tick_params(length=2,labelsize=7.5); a.xaxis.label.set_size(8); a.yaxis.label.set_size(8)
     if l!="b": a.set_ylim(0,1)
     else: a.set_xlim(0,1)
-save(f,"fig7_results")
+save(f,"fig8_results")
 
 # ---- teaser: the steps for scene 1
 from grasp_diffusion import gripper as gr
