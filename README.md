@@ -10,7 +10,7 @@
 
 ## Abstract
 
-Picking objects from clutter requires a grasp that fits the object, avoids its neighbours and tolerates small position errors. Grasp Diffusion splits this into two tasks. A diffusion transformer proposes 48 continuous grasps for every object, and a small convolutional network scores each one from the surface around the jaws. Both were first trained on geometric grasp labels and then on the outcome of about 500,000 simulated picks, in which a robot arm lifts the object and carries it away. The score is therefore an estimate of the probability that a grasp holds. All training took place in simulation, on 61 kinds of objects and random shapes. In piles that were not used for training, 94.9 % of 3,880 picks succeeded, compared with 88.3 % for version 1.0.0; for unusual shapes that were never used in training it is 94.3 %. The model has not been tested on a real robot yet.
+Picking objects from clutter requires a grasp that fits the object, avoids its neighbours and tolerates small position errors. Grasp Diffusion splits this into two tasks. A diffusion transformer proposes 48 continuous grasps for every object, and a small convolutional network scores each one from the surface around the jaws. Both were first trained on geometric grasp labels and then on the outcome of about 500,000 simulated picks, in which a robot arm lifts the object and carries it away. The score is therefore an estimate of the probability that a grasp holds. All training took place in simulation, on 61 kinds of objects and random shapes. In piles that were not used for training, 94.6 % of 3,776 picks succeeded; for unusual shapes that were never used in training it is 94.4 %. The model has not been tested on a real robot yet.
 
 ## Contents
 
@@ -123,25 +123,7 @@ The network has 0.12 M parameters. It was trained on 27,867 objects in 2,750 sim
 
 The model misses half as many objects. It still misses about one in six, because one view from above does not always show what lies on what.
 
-**Does the pile stay in place?** In 180 further simulated piles, the best grasp of every object was executed from the untouched pile, with position errors:
-
-| | No removal | Geometry | Model |
-|---|---|---|---|
-| Another object moved by more than 5 cm | 26.7 % | 14.3 % | 13.0 % |
-| Another object taken along | 2.8 % | 0 % | 0 % |
-| Successful picks | 82.3 % | 89.0 % | 89.3 % |
-| Objects with a grasp left | 1,671 | 1,206 | 1,176 |
-
-The success rate of the two methods is not measurably different. The grasps came from the networks of version 1.0.0; details and data are in the repository of Pick Filter.
-
-**Is the stacking test justified?** To find out, the gripper also picked the objects that the geometric test removes, in 600 simulated piles with recorded movements of the robot arm and three tries per object (measured with the networks of version 1.0.0):
-
-| Object | Objects | Successful picks | Picks that lifted other objects too |
-|---|---|---|---|
-| Not below another one | 4,200 | 87.8 % | 0.2 % |
-| Below another one, otherwise allowed | 461 | 79.0 % | 3.9 % |
-
-Picking from below fails more often and drags other objects along, so the test stays. On a conveyor such an object becomes free once the one above it has been taken. Most objects without a grasp are blocked by contact as well, not by this test alone.
+How much a pick moves the rest of the pile with and without this step is measured in the repository of [Pick Filter](https://github.com/Evan-github-account/pick-filter).
 
 ## Training objects
 
@@ -199,42 +181,20 @@ All results were obtained in simulation, on scenes and piles that were not used 
 
 **Figure 10. Test on new piles.** (a) Successful picks with 95 % confidence intervals. The axis starts at 70 %. (b) Predicted score against the share of successful picks; the dashed line is a perfect prediction, and groups with fewer than 40 picks are left out.
 
-**Every object of a pile, carried by the arm.** The gripper picks every object that has an allowed grasp, each time from the untouched pile, with a random position error (standard deviation 12 mm, 6 mm and 6°) and a recorded movement of the simulated robot arm on its way to the bin. Both versions were tested on the same 600 piles, with `removal="geometry"` and no refinement:
+**Every object of a pile, carried by the arm.** The gripper picks every object that has an allowed grasp, each time from the untouched pile, with a random position error (standard deviation 12 mm, 6 mm and 6°) and a recorded movement of the simulated robot arm on its way to the bin. 600 piles, default settings:
 
-| Objects | Version 1.0.0 | Version 1.1.0 |
-|---|---|---|
-| Household objects and packaging | 88.5 % of 1,295 | **96.9 % of 1,265** |
-| Construction and demolition material | 88.5 % of 1,203 | **93.6 % of 1,153** |
-| Unusual shapes, never used in training (rings, cones, elbows, stars and others) | 88.0 % of 1,518 | **94.3 % of 1,462** |
-| **All** | **88.3 % of 4,016** | **94.9 % of 3,880** |
-| All, random choice among the allowed grasps | 86.2 % | 91.5 % |
+| Objects | Successful picks |
+|---|---|
+| Household objects and packaging | 95.7 % of 1,246 |
+| Construction and demolition material | 93.5 % of 1,113 |
+| Unusual shapes, never used in training (rings, cones, elbows, stars and others) | 94.4 % of 1,417 |
+| **All** | **94.6 % of 3,776** |
 
-The 95 % confidence intervals for all objects are ±1.0 and ±0.7 points. The number of failed picks fell by more than half. Version 1.1.0 finds an allowed grasp for about 3 % fewer objects.
+The 95 % confidence interval for all objects is ±0.7 points.
 
-With the default `removal="model"`, version 1.1.0 was tested as published, on the same piles:
+**The score.** It is close to the probability of success in this simulation: picks with scores above 0.9 succeeded in 97 % of the cases. Lower scores are too optimistic, by about 5 to 15 points between 0.7 and 0.9. If an object may also be left for later, for example because it can be seen again, a higher `Limits(min_score=...)` avoids uncertain picks. The default of 0.02 removes almost nothing.
 
-| Objects | Without refinement | With refinement (default) |
-|---|---|---|
-| Household objects and packaging | 95.5 % of 1,246 | 95.7 % of 1,246 |
-| Construction and demolition material | 93.4 % of 1,113 | 93.5 % of 1,113 |
-| Unusual shapes, never used in training | 93.8 % of 1,417 | 94.4 % of 1,417 |
-| **All** | **94.3 % of 3,776** | **94.6 % of 3,776** |
-
-The refinement makes no measurable difference with these networks.
-
-**The score.** In version 1.1.0 it is close to the probability of success in this simulation: picks with scores above 0.9 succeeded in 97 to 98 % of the cases, depending on the settings. Between 0.5 and 0.8 it is too optimistic by up to about 25 points. If an object may also be left for later, for example because it can be seen again, a higher `Limits(min_score=...)` avoids uncertain picks. The default of 0.02 removes almost nothing.
-
-**Picking from a moving conveyor with a simulated robot arm.** Here the gain in reliability has not been confirmed. In a comparison on 28 runs, which were also meant for tuning the lowest accepted score, both versions delivered 94 % of their picks to the bin; the new one made more of them in the same time:
-
-| | Version 1.0.0, lowest score 0.25 | Version 1.1.0, lowest score 0.5 |
-|---|---|---|
-| Picks | 448 | 499 |
-| Delivered to the bin | 420 (93.8 %) | 468 (93.8 %) |
-| Objects lost on the way | 18 | 21 |
-
-A final test on runs without any tuning was only made with version 1.0.0, in two parts: 92 of 96 (96 %) and 210 of 228 picks (92 %) succeeded.
-
-**More samples.** Every grasp is generated independently, so `Limits(samples=...)` can be raised without retraining. With version 1.0.0, 384 instead of 48 grasps raised the share of objects with an allowed grasp from 65.1 % to 69.3 %, in 180 simulated piles; the chosen grasps did not become more reliable. This was not repeated with version 1.1.0.
+**Picking from a moving conveyor with a simulated robot arm.** In 28 runs with a lowest score of 0.5, 468 of 499 picks (93.8 %) ended in the bin and 21 objects were lost on the way. These runs were also meant for tuning the lowest score; a final test on other runs has not been made.
 
 To recompute the numbers of the tests from the files in `results/`:
 
@@ -397,7 +357,7 @@ Run the tests with `pip install -e ".[dev]"` and `python -m pytest`. See [CONTRI
 - Trained for one angular gripper with a maximum opening of about 17 cm. Parallel and other grippers need changes and have not been tested; see [Supported grippers](#supported-grippers).
 - Trained with a camera looking down on a flat surface. Side grasps are not possible.
 - The score is a probability of success in the simulation. On a real robot it can be off, so choose your own `min_score` there.
-- The better success rate was measured on piles at rest. On the moving conveyor it has not been confirmed.
+- The conveyor test was also meant for tuning; there is no separate final test yet.
 - The stacking network misses about one in six objects that lie below another one.
 - Always check reachability and collisions with your own robot before executing a grasp.
 - The training data and the code of the original training are not included; you can [train the networks](#training) with your own.

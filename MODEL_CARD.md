@@ -41,22 +41,23 @@ Before that, both had been trained with the geometric labels, the generator for 
 
 Successful picks in simulation. Run `python scripts/evaluate.py` to recompute the numbers from `results/`.
 
-| Every object of 600 new piles, position errors, movements of the arm | Household objects | Construction material | Unusual shapes | All |
-|---|---|---|---|---|
-| **1.1.0,** `removal="geometry"`, no refinement | 96.9 % | 93.6 % | 94.3 % | **94.9 % of 3,880** |
-| **1.1.0,** default settings | 95.7 % | 93.5 % | 94.4 % | **94.6 % of 3,776** |
-| 1.0.0, `removal="geometry"`, no refinement | 88.5 % | 88.5 % | 88.0 % | 88.3 % of 4,016 |
+| Every object of 600 new piles | Successful picks |
+|---|---|
+| Household objects and packaging | 95.7 % of 1,246 |
+| Construction and demolition material | 93.5 % of 1,113 |
+| Unusual shapes, never used in training | 94.4 % of 1,417 |
+| **All** | **94.6 % of 3,776** |
 
-The unusual shapes were never used in training. The mean squared error of the score (Brier score) fell from 0.31 to 0.04.
+Default settings, with position errors and movements of the simulated robot arm. The mean squared error of the score (Brier score) is 0.04.
 
-On a moving conveyor with a simulated robot arm, 1.1.0 delivered 468 of 499 picks (94 %) and 1.0.0 420 of 448 (94 %). These 28 runs were also meant for tuning. A final conveyor test of 1.1.0 has not been made; that of 1.0.0 gave 92 of 96 and 210 of 228.
+On a moving conveyor with a simulated robot arm, 468 of 499 picks (93.8 %) were delivered. These 28 runs were also meant for tuning; a final conveyor test has not been made.
 
-Objects below others, 300 new simulated piles: the stacking network finds 420 of 502 with 156 false alarms among 2,621 other objects; the geometric method finds 334 with 172 false alarms. The picking tests in the README were made with the geometric method.
+Objects below others, 300 new simulated piles: the stacking network finds 420 of 502 with 156 false alarms among 2,621 other objects; the geometric method finds 334 with 172 false alarms.
 
 ## Limitations
 
 - Not tested on a real robot or with real depth images.
-- The better success rate was measured on piles at rest; on the moving conveyor it has not been confirmed.
+- The conveyor test was also meant for tuning; there is no separate final test yet.
 - The score is a probability only in the simulation it was learned from.
 - Valid for one gripper geometry, described in `pick_filter.AngularGripper`.
 - Approach directions of at most 30° from vertical.
