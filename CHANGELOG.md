@@ -15,6 +15,7 @@
 - About 20 % faster on a GPU: nothing is computed twice during the denoising steps and the checks. The grasps are the same up to rounding.
 - Removed the scripts that drew the figures.
 - Fixed: with the refinement switched off, the limit of grasps per object was ignored.
+- Installs Pick Filter 1.1.1. The results for the gripper are the same.
 
 ## 1.0.0
 
