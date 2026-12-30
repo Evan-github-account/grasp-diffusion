@@ -40,12 +40,12 @@ class Labels:
                 r = np.hypot(s.x0 + (i + .5) * CELL - pose[n, 0], s.y0 + (j + .5) * CELL - pose[n, 1])
                 if len(r) and r.min() < .02:
                     own[n] = s.L[j[r.argmin()], i[r.argmin()]]
-            H, L = torch.tensor(s.H, device=self.dev)[None], torch.tensor(s.L.astype(np.int16), device=self.dev)[None]
-            ids, cen, pts = item_points(s.H, s.L, s.x0, s.y0, CELL, np.random.default_rng(0))
+            H, L, hole = (torch.tensor(v, device=self.dev)[None] for v in (s.H, s.L.astype(np.int16), s.hole))
+            ids, cen, pts = item_points(s.H, s.L, s.x0, s.y0, CELL, np.random.default_rng(0), hole=s.hole)
             for o, c, p in zip(ids, cen, pts):
                 k = own == o
                 if k.any():
-                    self.items.append(dict(frame=frame, id=int(o), map=(H, L, s.x0, s.y0), centre=self.t(c), points=self.t(p), pose=self.t(pose[k]), good=self.t(good[k])))
+                    self.items.append(dict(frame=frame, id=int(o), map=(H, L, s.x0, s.y0, hole), centre=self.t(c), points=self.t(p), pose=self.t(pose[k]), good=self.t(good[k])))
             self.skipped += int((~np.isin(own, ids)).sum())
 
     def t(self, a):
@@ -58,8 +58,8 @@ class Labels:
 
 def views(i, pose):
     """What the discriminator sees of grasps on one object."""
-    H, L, x0, y0 = i["map"]
-    return patches(H, L, torch.zeros(len(pose), dtype=torch.long, device=pose.device), torch.full((len(pose),), i["id"], device=pose.device), pose, x0, y0, CELL)
+    H, L, x0, y0, hole = i["map"]
+    return patches(H, L, torch.zeros(len(pose), dtype=torch.long, device=pose.device), torch.full((len(pose),), i["id"], device=pose.device), pose, x0, y0, CELL, hole)
 
 
 def turned(p, g):
@@ -104,7 +104,7 @@ class Bag:
 
 
 def denoise(m, p, g):
-    """Loss of the generator for points p (B, points, 4) and clean grasps g (B, n, 7)."""
+    """Loss of the generator for points p (B, points, 5) and clean grasps g (B, n, 7)."""
     p, x = turned(p, g)
     t = torch.rand(len(p), device=p.device)
     A = alpha_bar(t)[:, None, None]

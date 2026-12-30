@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The code can tell the networks where the camera measured no depth, as happens on clear objects. The published weights do not use this yet; their results stay the same.
+- Weights can store the largest lean they were trained for. The published weights stay at 30°.
+- README: objects and severe damage of the next version, marked as such; new figures of the objects, the damage and the network layers.
+
 ## 1.1.0
 
 - **New weights.** Both networks also learned from about 500,000 simulated picks in which the arm carries the object away. 94.6 % successful picks in 600 new simulated piles.

@@ -15,7 +15,7 @@ import torch
 import torch.nn.functional as F
 
 from finetune import Bag, Labels, denoise, rate, train, views
-from grasp_diffusion.model import Generator, judge_of
+from grasp_diffusion.model import Generator, LargeJudge, judge_of
 from grasp_diffusion.predictor import WEIGHTS, GraspPredictor
 
 GRASPS = 32                                                         # noisy grasps per object in one step
@@ -54,7 +54,7 @@ def fit(folder, out=WEIGHTS.with_name("trained.pt"), steps=30000, score_steps=15
         p, g = bag.draw(batch, GRASPS)
         return denoise(m, p, g + torch.randn_like(g) * torch.tensor([.0015, .0015, .0015, .03, 0, 0, 0], device=dev))      # labels are not exact
     say("generator")
-    gen = train(Generator().to(dev).train(), gen_step, steps, 6e-4, say)
+    gen = train(Generator(holes=True).to(dev).train(), gen_step, steps, 6e-4, say)
 
     # discriminator: as many good as bad grasps
     x, e = (torch.cat(v) for v in zip(*(views(i, i["pose"]) for i in items)))
@@ -65,7 +65,7 @@ def fit(folder, out=WEIGHTS.with_name("trained.pt"), steps=30000, score_steps=15
         k = torch.cat([v[torch.randint(len(v), (4 * batch,), device=dev)] for v in (yes, no)])
         return F.binary_cross_entropy_with_logits(m(*mirrored(x[k], e[k])), y[k])
     say("discriminator")
-    dis = train(type(net.net.dis)().to(dev).train(), dis_step, score_steps, 2e-3, say)
+    dis = train(LargeJudge(holes=True).to(dev).train(), dis_step, score_steps, 2e-3, say)
 
     old = torch.load(WEIGHTS, map_location="cpu", weights_only=True)
     a, b = rate(net.net.gen, judge_of(old["discriminator"]).to(dev).eval(), held), rate(gen, dis, held)

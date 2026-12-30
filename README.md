@@ -127,7 +127,9 @@ How much a pick moves the rest of the pile with and without this step is measure
 
 ## Training objects
 
-The labelled part of the training data consists of 2,992 simulated scenes with 87,870 object views. In addition, grasps were tried out in 5,000 simulated piles; see [How the networks were trained](#how-the-networks-were-trained). There are 61 kinds of objects and random shapes:
+The labelled part of the training data consists of 2,992 simulated scenes with 87,870 object views. In addition, grasps were tried out in 5,000 simulated piles; see [How the networks were trained](#how-the-networks-were-trained). The next version uses 83 kinds of objects and random shapes:
+
+> **Next version.** The published weights were trained with 61 kinds of objects, without the groups "Bags, film and pouches" and "Clear packaging", without the last six construction items and without severe damage. The networks for the full set are being trained. Figures 2, 6 and 7 show the next version; its networks also see where the camera measured no depth. All results in this README belong to the published weights.
 
 | Group | Objects |
 |---|---|
@@ -136,12 +138,14 @@ The labelled part of the training data consists of 2,992 simulated scenes with 8
 | Cartons and paper | carton, milk carton, juice box, box, cardboard sheet, paper roll, egg box, carrier bag |
 | Containers | tray, cup, mug, tub, bucket, basket, hinged box, multipack, pan |
 | Flat, thin or soft | lid, bag, crumpled film, tube, hanger |
-| Construction and demolition | timber beam, plank, plywood, broken lath, stone, concrete, brick, tile, gypsum board, foam block, foam corner, PVC pipe |
+| Bags, film and pouches | plastic bag, balled bag, tied bag, film sheet, twisted film, air cushion, pouch, straw |
+| Clear packaging | cup lid, dome lid, bowl lid, clear cup, clear bowl, salad box, fruit tray, blister pack; bottles, lids and bags of the other groups are often clear as well |
+| Construction and demolition | timber beam, plank, plywood, broken lath, stone, concrete, brick, tile, gypsum board, foam block, foam corner, PVC pipe, construction film, cement sack, cable, conduit, sheet metal, insulation wool |
 | Random shapes | bodies put together at random, different every time |
 
 ![Training objects](figures/fig6_training_objects.png)
 
-**Figure 6. The 61 kinds of training objects and three random shapes,** shown with little deformation and not to scale. The prints are generic and show no real brands.
+**Figure 6. The 83 kinds of training objects and seven random shapes,** shown with little deformation and not to scale. The prints are generic and show no real brands.
 
 **Random deformation as data augmentation.** No two objects are the same. Every object gets random proportions, a random size and a random deformation:
 
@@ -152,9 +156,11 @@ The labelled part of the training data consists of 2,992 simulated scenes with 8
 | Dents | 0 to 3 per object |
 | Strength of the deformation | nearly intact, used or crushed (30 %, 45 % and 25 % of the objects), scaled by material: soft plastic and thin metal deform strongly, glass and steel hardly at all |
 
+**Severe damage.** On top of that, many objects are folded (a cup lid by 90°, for example), flattened, wrung, buckled, crumpled or torn, often in several ways at once. What happens depends on the material. Stone, brick and glass are left out.
+
 ![Deformation](figures/fig7_deformation.png)
 
-**Figure 7. Random size and deformation.** Left: the undeformed object. Right: random samples as used in the scenes, to the same scale within each row.
+**Figure 7. Severe damage.** Left: the undeformed object. Right: examples of severe damage as used in the training piles, to the same scale within each row.
 
 ![Labels](figures/fig8_labels.png)
 
