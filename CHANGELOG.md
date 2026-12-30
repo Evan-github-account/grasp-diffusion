@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- The code can tell the networks where the camera measured no depth, as happens on clear objects. The published weights do not use this yet; their results stay the same.
-- Weights can store the largest lean they were trained for. The published weights stay at 30°.
-- README: objects and severe damage of the next version, marked as such; new figures of the objects, the damage and the network layers.
+- **New weights.** Trained further with 4,000 simulated piles of severely damaged, soft and clear objects: 83 instead of 61 kinds of objects. On 1,600 new piles, 93.3 % of the picks succeed; version 1.1.0 reaches 93.1 % on the same piles, which is not measurably different. The scores are more accurate.
+- Both networks are told where the camera measured no depth, as happens on clear objects.
+- Grasps lean up to 45° instead of 30°. Use `Limits(max_lean=30)` for the former range. Weights of earlier versions keep their 30° and give the same results.
+- New test with eight kinds of piles; `scripts/evaluate.py` recomputes the numbers.
+- New example scenes, and all figures redrawn.
 
 ## 1.1.0
 

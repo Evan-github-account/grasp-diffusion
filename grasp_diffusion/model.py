@@ -1,7 +1,7 @@
 """Generative grasp model: a diffusion model proposes grasps for every item, a second network scores them.
 
 Object points -> diffusion transformer -> grasps -> discriminator, trained on the grasps of the generator itself. The points of the
-neighbours are an input too, a grasp leans at most 30 deg from the vertical, and the discriminator looks at the height map in the
+neighbours are an input too, a grasp leans at most 45 deg from the vertical, and the discriminator looks at the height map in the
 frame of the gripper.
 
 pose (7): x, y, z of the TCP [m], yaw (mod 180 deg, the jaws are symmetric), lean x, lean y [rad], width [m]

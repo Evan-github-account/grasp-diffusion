@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "grasp-diffusion"
-version = "1.1.0"
+version = "1.2.0"
 description = "Diffusion-based grasp prediction for an angular two-jaw gripper from a single depth image"
 readme = "README.md"
 requires-python = ">=3.9"
