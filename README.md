@@ -75,7 +75,7 @@ The networks propose and score grasps for **every** object, including objects th
 
 ![Removal](figures/fig4_removal.png)
 
-**Figure 4. Before and after the removal.** Top: the best grasp of every object, straight from the model. Bottom: the grasps that remain, and the reason why the other objects have none (marks beyond the edge of the picture are not shown).
+**Figure 4. Before and after the removal.** Top: the best grasp of every object, straight from the model. Bottom: the grasps that remain, and the reason why the other objects have none (marks beyond the edge of the picture are not shown). The predictions in Figure 9 start from other random proposals and are refined as well, so the number of objects can differ.
 
 **Input:** height map, object id per cell, all proposed grasps. **Output:** the grasps that can be executed, and one reason for every object without any.
 
