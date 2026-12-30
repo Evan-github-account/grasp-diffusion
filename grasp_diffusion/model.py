@@ -29,7 +29,7 @@ def decode(g, centre, max_lean=45.):
     """8 numbers -> pose (..., 7); max_lean: deg from the vertical."""
     lean = g[..., 5:7] * .25
     n = lean.norm(dim=-1, keepdim=True)
-    lean = lean * (n.clamp(max=float(np.radians(max_lean))) / n.clamp(min=1e-6))
+    lean = lean * (n.clamp(max=round(float(np.radians(max_lean)), 4)) / n.clamp(min=1e-6))
     return torch.cat([g[..., :2] * .04 + centre, (g[..., 2:3] + 1.3) * .03, (torch.atan2(g[..., 4], g[..., 3]) / 2)[..., None],
                       lean, (g[..., 7:8] * .03 + .06).clamp(.003, .15)], -1)
 
